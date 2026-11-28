@@ -8,7 +8,7 @@ const contactEmail =
 
 const roadmapUrl =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_URL ||
-  `mailto:${contactEmail}?subject=Capital%20Architect%20Funding%20Roadmap`;
+  "mailto:team@capitalarchitect.tech?subject=Pre-Launch%20Funding%20Waitlist";
 
 interface VerdicData {
   score: number;

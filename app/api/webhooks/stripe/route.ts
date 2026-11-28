@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
+import type { Stripe } from 'stripe';
 import { getPrismaClient } from "@/lib/prisma";
 import { headers } from "next/headers";
 
@@ -9,13 +10,12 @@ export async function POST(req: Request) {
   const body = await req.text();
   const signature = (await headers()).get("stripe-signature") as string;
 
-  let event: any;
+  let event: Stripe.Event;
   const stripe = getStripe();
   if (!stripe) {
     return new NextResponse("Stripe not configured", { status: 503 });
   }
 
-  let event: Stripe.Event;
   try {
     event = stripe.webhooks.constructEvent(
       body,
@@ -155,9 +155,12 @@ export async function POST(req: Request) {
           console.error("DB update failed for charge.refunded:", dbError);
         }
       }
+      break;
+    }
 
     default:
       console.log(`Unhandled event type ${event.type}`);
+      break;
   }
 
   return new NextResponse("Success", { status: 200 });

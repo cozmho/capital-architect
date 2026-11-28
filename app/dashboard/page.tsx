@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { Lock, ArrowRight, FileText, Columns3, MessageCircle, Download } from "lucide-react";
-import ComplianceAudit from "@/components/ComplianceAudit";
+import ComplianceAudit from "@/app/components/ComplianceAudit";
 
 const STRIPE_PAYMENT_LINK =
   process.env.NEXT_PUBLIC_TIER_B_STRIPE_URL ||
@@ -10,7 +11,17 @@ const STRIPE_PAYMENT_LINK =
 
 export default async function DashboardPage() {
   const user = await currentUser();
+  const { sessionClaims } = await auth();
   const firstName = user?.firstName || "there";
+
+  // Check if user has an active subscription/payment
+  // Clerk metadata is typed as {} by default - cast access for payment status
+  const metadata = sessionClaims?.metadata as Record<string, any> | undefined;
+  const hasPaid = metadata?.subscriptionStatus === "active" ||
+    metadata?.isPaid === true ||
+    metadata?.tier === "B" ||
+    metadata?.paymentStatus === "paid" ||
+    !!metadata?.stripeSessionId;
 
   return (
     <main className="min-h-screen bg-linear-to-br from-zinc-950 via-zinc-900 to-black text-zinc-100">

@@ -10,7 +10,7 @@ const contactEmail =
 
 const repairKitUrl =
   process.env.NEXT_PUBLIC_REPAIR_KIT_URL ||
-  `mailto:${contactEmail}?subject=Capital%20Architect%20Repair%20Kit`;
+  "mailto:team@capitalarchitect.tech?subject=Funding%20Readiness%20Waitlist";
 
 interface VerdicData {
   score: number;
