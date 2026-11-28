@@ -50,9 +50,8 @@ export default function Footer() {
             <ul>
               <li><a href="#about">About</a></li>
               <li><a href="#contact">Contact</a></li>
-              <li><Link href="/privacy">Privacy Policy</Link></li>
-              <li><Link href="/terms">Terms &amp; Conditions</Link></li>
-              <li><Link href="/cookies">Cookies Policy</Link></li>
+              <li><Link href="/policies/privacy">Privacy Policy</Link></li>
+              <li><Link href="/policies/terms">Terms &amp; Conditions</Link></li>
             </ul>
           </div>
         </div>

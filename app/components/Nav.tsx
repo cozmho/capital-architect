@@ -18,9 +18,7 @@ export default function Nav() {
         <li><a href="#verdic">How It Works</a></li>
         <li><a href="#results">Results</a></li>
         <li><a href="#resources">Resources</a></li>
-        <li><Link href="/privacy">Privacy</Link></li>
-        <li><Link href="/terms">Terms</Link></li>
-        <li><Link href="/cookies">Cookies</Link></li>
+        <li><Link href="/policies/terms">Terms</Link></li>
         <Show when="signed-out">
           <li>
             <SignInButton mode="redirect" fallbackRedirectUrl="/">
