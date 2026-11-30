@@ -1,0 +1,55 @@
+{
+  "mcpServers": {
+    "context7": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "context7-mcp"
+      ]
+    },
+    "AgentsRoom-Browser": {
+      "url": "http://127.0.0.1:63165/mcp/browser?AR_BROWSER_PROJECT_ID=proj-1795331331461-6mhovc",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    },
+    "AgentsRoom-Chrome": {
+      "url": "http://127.0.0.1:63165/mcp/chrome?AR_BROWSER_PROJECT_ID=proj-1795331331461-6mhovc",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    },
+    "AgentsRoom-Apps": {
+      "url": "http://127.0.0.1:63165/mcp/apps?AR_BROWSER_PROJECT_ID=proj-1795331331461-6mhovc",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    },
+    "AgentsRoom-MCP": {
+      "url": "http://127.0.0.1:63165/mcp/app?AR_PROJECT_ID=proj-1795331331461-6mhovc&AR_PROJECT_PATH=C%3A%5CUsers%5Ccpringle2%5CDocuments%5Ccapital-architect",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      },
+      "timeout": 3600000
+    },
+    "AgentsRoom-Test-Runner": {
+      "url": "http://127.0.0.1:63165/mcp/test-runner?AR_BROWSER_PROJECT_ID=proj-1795331331461-6mhovc&AR_PROJECT_PATH=C%3A%5CUsers%5Ccpringle2%5CDocuments%5Ccapital-architect",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      },
+      "timeout": 3600000
+    },
+    "AgentsRoom-QA-Tester": {
+      "url": "http://127.0.0.1:63165/mcp/qa-tester?AR_BROWSER_PROJECT_ID=proj-1795331331461-6mhovc",
+      "type": "http",
+      "headers": {
+        "Authorization": "Bearer ${AGENTSROOM_MCP_SESSION}"
+      }
+    }
+  }
+}

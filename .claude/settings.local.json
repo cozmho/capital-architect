@@ -1,13 +1,25 @@
 {
   "permissions": {
+    "defaultMode": "auto",
     "allow": [
-      "Bash(git log:*)",
-      "Bash(git add:*)",
-      "Bash(git commit -m ':*)",
-      "Bash(grep -E \"\\\\.\\(md|txt\\)$\")",
-      "Bash(xargs -I {} bash -c 'echo \"=== {} ===\" && head -30 {}')",
+      "Read",
+      "Grep",
+      "Bash(git *:*",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(git status:*)",
+      "Bash(find:*)",
       "Bash(npx prisma:*)",
       "Bash(npx eslint:*)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "context7",
+    "AgentsRoom-Browser",
+    "AgentsRoom-Chrome",
+    "AgentsRoom-Apps",
+    "AgentsRoom-MCP",
+    "AgentsRoom-Test-Runner",
+    "AgentsRoom-QA-Tester"
+  ]
 }
