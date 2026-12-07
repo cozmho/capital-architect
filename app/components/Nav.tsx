@@ -1,10 +1,9 @@
-import { SignInButton, SignUpButton, UserButton, Show } from "@clerk/nextjs";
 import Link from "next/link";
 
 export default function Nav() {
   return (
     <nav aria-label="Main navigation">
-      <div className="nav-logo">
+      <Link href="/" className="nav-logo" aria-label="Capital Architect home">
         <div className="nav-logo-mark">
           <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M3 20l9-16 9 16H3z" stroke="#C8A84B" strokeWidth="1.5" fill="none" strokeLinejoin="round" />
@@ -12,30 +11,13 @@ export default function Nav() {
           </svg>
         </div>
         <span className="nav-brand">Capital Architect</span>
-      </div>
+      </Link>
       <ul className="nav-links">
         <li><a href="#services">Services</a></li>
         <li><a href="#verdic">How It Works</a></li>
         <li><a href="#results">Results</a></li>
         <li><a href="#resources">Resources</a></li>
-        <li><Link href="/policies/terms">Terms</Link></li>
-        <Show when="signed-out">
-          <li>
-            <SignInButton mode="redirect" fallbackRedirectUrl="/">
-              <a href="#" style={{ color: "var(--muted)", fontSize: "14px" }}>Sign In</a>
-            </SignInButton>
-          </li>
-          <li>
-            <SignUpButton mode="redirect" fallbackRedirectUrl="/">
-              <a href="#" className="nav-cta">Get Your Verdic Score</a>
-            </SignUpButton>
-          </li>
-        </Show>
-        <Show when="signed-in">
-          <li><a href="/dashboard/client" style={{ color: "var(--muted)", fontSize: "14px" }}>Dashboard</a></li>
-          <li><UserButton /></li>
-          <li><a href="/assess" className="nav-cta">Get Your Score</a></li>
-        </Show>
+        <li><Link href="/assess" className="nav-cta">Get Your Score</Link></li>
       </ul>
     </nav>
   );

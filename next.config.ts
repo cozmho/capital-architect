@@ -10,6 +10,25 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/membership",
+        destination: "/assess",
+        permanent: true,
+      },
+      {
+        source: "/dashboard",
+        destination: "/assess",
+        permanent: true,
+      },
+      {
+        source: "/dashboard/:path*",
+        destination: "/assess",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
@@ -56,6 +75,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  };
+};
 
 export default nextConfig;
