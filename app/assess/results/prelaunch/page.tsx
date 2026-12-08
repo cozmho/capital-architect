@@ -137,7 +137,7 @@ export default function PrelaunchPage() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Unlock Your Funding Roadmap — $350
+              Book Your Strategy Call
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M5 12h14M12 5l7 7-7 7" />
               </svg>
@@ -145,9 +145,7 @@ export default function PrelaunchPage() {
           </div>
 
           <p className="results-fine">
-            Includes your complete pre-launch roadmap, personal credit repair
-            strategy, entity formation guide, first business credit applications,
-            and full dashboard access.
+            15-minute assessment • Path forward • No pitch, pure execution
           </p>
         </div>
       </div>

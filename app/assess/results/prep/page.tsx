@@ -68,7 +68,7 @@ export default function PrepPage() {
             Your fundability is within reach. A few structural fixes and you&apos;re in Tier A territory.
           </p>
           <p className="mt-4 text-zinc-400">
-            Our Funding Readiness Intensive handles entity setup, credit positioning, and underwriting prep in one focused engagement.
+            Next step: strategy call to map your funding path and discuss options.
           </p>
         </div>
 
@@ -78,15 +78,15 @@ export default function PrepPage() {
             target="_blank"
             className="inline-block w-full rounded-lg bg-yellow-500 px-8 py-5 text-lg font-semibold text-[#060A14] transition hover:bg-yellow-400"
           >
-            Start Your Funding Readiness Intensive — $1,500
+            Book Your Strategy Call
           </Link>
           <p className="text-sm text-zinc-500">
-            14-day program • Entity + Credit + Documentation • Tier A target
+            Quick assessment • Path forward • No pitch, pure execution
           </p>
         </div>
 
         <div className="mt-16 space-y-6 text-left">
-          <h2 className="font-serif text-2xl font-semibold text-white">What You Get:</h2>
+          <h2 className="font-serif text-2xl font-semibold text-white">Next Steps:</h2>
           <div className="space-y-4">
             {[
               "Business entity formation or optimization",

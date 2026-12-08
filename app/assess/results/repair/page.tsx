@@ -75,15 +75,15 @@ export default function RepairPage() {
             target="_blank"
             className="inline-block w-full rounded-lg bg-red-500 px-8 py-5 text-lg font-semibold text-white transition hover:bg-red-600"
           >
-            Get the DIY Credit Repair Guide
+            Book Your Strategy Call
           </Link>
           <p className="text-sm text-zinc-500">
-            $47 • Step-by-step disputation process • Letter templates included
+            15-minute assessment • Path forward • No pitch, pure execution
           </p>
         </div>
 
         <div className="mt-16 space-y-6 text-left">
-          <h2 className="font-serif text-2xl font-semibold text-white">What&apos;s Inside:</h2>
+          <h2 className="font-serif text-2xl font-semibold text-white">Next Steps:</h2>
           <div className="space-y-4">
             {[
               "How to pull and audit your credit reports (all 3 bureaus)",
