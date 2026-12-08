@@ -25,6 +25,7 @@
 # misc
 .DS_Store
 *.pem
+*.code-workspace
 test-stripe.ts
 
 # debug
@@ -32,6 +33,13 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# sensitive data
+data/
+data/warm-list.json
+
+# workspace files
+*.code-workspace
 
 # env files (can opt-in for committing if needed)
 .env*
