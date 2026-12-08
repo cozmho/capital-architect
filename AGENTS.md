@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -84,3 +84,13 @@ Before finalizing code edits:
 2. Verify Next.js startup does not fail on configuration mistakes.
 3. Confirm changed auth/routing behavior still matches role requirements.
 4. Summarize any remaining warnings and why they are safe or pending.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues at `https://github.com/cozmho/capital-architect`. Uses the `gh` CLI.
+
+### Domain docs
+
+Single-context. `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

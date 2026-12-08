@@ -1,3 +1,5 @@
+> **DEPRECATED (2026-12-07):** This legacy all-in-one portal blueprint is archived for reference only. Active scope for this repo (`capitalarchitect.tech`) is strictly the public B2B marketing website + `/assess` funnel — see `AGENTS.md` and `docs/agents/domain.md`.
+
 # Capital Architect Blueprint
 
 ## B - Blueprint (Core Purpose & Features)

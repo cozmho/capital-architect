@@ -1,17 +1,22 @@
 {
   "permissions": {
-    "defaultMode": "auto",
     "allow": [
       "Read",
       "Grep",
-      "Bash(git *:*",
       "Bash(ls:*)",
       "Bash(cat:*)",
-      "Bash(git status:*)",
       "Bash(find:*)",
-      "Bash(npx prisma:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(npx prisma generate:*)",
+      "Bash(npx prisma migrate dev:*)",
       "Bash(npx eslint:*)"
-    ]
+    ],
+    "defaultMode": "auto"
   },
   "enabledMcpjsonServers": [
     "context7",
@@ -20,6 +25,8 @@
     "AgentsRoom-Apps",
     "AgentsRoom-MCP",
     "AgentsRoom-Test-Runner",
-    "AgentsRoom-QA-Tester"
-  ]
+    "AgentsRoom-QA-Tester",
+    "vercel"
+  ],
+  "enableAllProjectMcpServers": true
 }
