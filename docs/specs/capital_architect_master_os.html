@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Capital Architect | The Seven Figure Business Funding Master Plan</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            900: '#060B14', // Ultra deep space
+                            800: '#0D1424', // Panel background
+                            700: '#17223B', // Light panel
+                            accent: '#D4AF37', // Gold accent for "High Finance"
+                            glow: '#FDE047', // Light gold glow
+                            emerald: '#10B981', // Success
+                            danger: '#EF4444', // Violation
+                            warn: '#F59E0B', // Caution
+                            blue: '#3B82F6', // Tech blue
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out forwards',
+                        'slide-up': 'slideUp 0.4s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' }
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body { 
+            background-color: #060B14; 
+            color: #F8FAFC; 
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        
+        .glass-panel { 
+            background: rgba(13, 20, 36, 0.7); 
+            backdrop-filter: blur(12px); 
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(212, 175, 55, 0.15); /* Gold tinted border */
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .cyber-grid {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(212, 175, 55, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(212, 175, 55, 0.03) 1px, transparent 1px);
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(6, 11, 20, 1); }
+        ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.3); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, 0.6); }
+
+        .glow-gold { box-shadow: 0 0 15px rgba(212, 175, 55, 0.4); }
+        .text-gradient-gold {
+            background: linear-gradient(to right, #FDE047, #D4AF37);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body>
+    <div class="cyber-grid"></div>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Shared Components ---
+        const Card = ({ children, className = "", title, icon }) => (
+            <div className={`glass-panel rounded-xl overflow-hidden animate-slide-up ${className}`}>
+                {title && (
+                    <div className="border-b border-brand-accent/20 bg-brand-accent/5 px-5 py-3 flex items-center gap-3">
+                        {icon && <i data-lucide={icon} className="w-4 h-4 text-brand-accent"></i>}
+                        <h3 className="font-semibold text-sm tracking-wide text-brand-glow uppercase">{title}</h3>
+                    </div>
+                )}
+                <div className="p-5">{children}</div>
+            </div>
+        );
+
+        const Badge = ({ children, variant = "neutral" }) => {
+            const variants = {
+                neutral: "bg-slate-800 text-slate-300 border-slate-700",
+                success: "bg-emerald-900/30 text-emerald-400 border-emerald-500/30",
+                danger: "bg-red-900/30 text-red-400 border-red-500/30",
+                gold: "bg-brand-accent/20 text-brand-glow border-brand-accent/40",
+                blue: "bg-blue-900/30 text-blue-400 border-blue-500/30"
+            };
+            return (
+                <span className={`px-2.5 py-0.5 rounded text-[10px] font-mono border uppercase tracking-wider ${variants[variant]}`}>
+                    {children}
+                </span>
+            );
+        };
+
+        // --- 1. Dashboard View ---
+        const DashboardView = () => (
+            <div className="space-y-6">
+                <div className="glass-panel rounded-2xl p-8 border-l-4 border-l-brand-accent relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-12 opacity-5 pointer-events-none">
+                        <i data-lucide="crown" className="w-48 h-48 text-brand-accent"></i>
+                    </div>
+                    <h1 className="text-3xl md:text-4xl font-bold mb-4 tracking-tight text-gradient-gold">The Seven Figure Business Funding Master Plan</h1>
+                    <p className="text-slate-300 leading-relaxed max-w-4xl text-lg mb-6">
+                        Transitioning from low-ticket Credit Repair to High-Ticket Financial Architecture. This OS synthesizes the "Economic Masonry" methodology, strict Tier-1 underwriting velocities, and automated AI lead gating to scale your operations to $1,000,000+ run rates within 12 months.
+                    </p>
+                    <div className="flex flex-wrap gap-4 mt-6">
+                        <Badge variant="gold">Target: $83k/mo (10 clients @ $100k)</Badge>
+                        <Badge variant="blue">AI Chief of Ops: GoHighLevel + Lyzr</Badge>
+                        <Badge variant="success">Merchant: High-Risk Configured</Badge>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <Card title="The Upside Down T" icon="trending-up" className="border-t-2 border-t-brand-accent">
+                        <div className="text-2xl font-bold text-white mb-2">Grow Wide & Tall</div>
+                        <p className="text-sm text-slate-400 mb-4">Combine upfront Shelf Corp sales ($5k) with back-end 10% funding commissions ($15k) to maximize Revenue Per Client.</p>
+                        <Badge variant="gold">$20,000 Average RPC</Badge>
+                    </Card>
+                    <Card title="The 6 Levels of Funding" icon="layers" className="border-t-2 border-t-blue-500">
+                        <div className="text-2xl font-bold text-white mb-2">Sequential Capital</div>
+                        <p className="text-sm text-slate-400 mb-4">Never skip steps: Fix Credit → Build File → 0% No-Doc → Bank Statements → Tax Returns → SBA Loans.</p>
+                        <Badge variant="blue">Delay UCCs to Level 6</Badge>
+                    </Card>
+                    <Card title="The Scale Secret" icon="users" className="border-t-2 border-t-emerald-500">
+                        <div className="text-2xl font-bold text-white mb-2">Affiliate Networking</div>
+                        <p className="text-sm text-slate-400 mb-4">Leverage OPE (Other People's Efforts). Partner with 20 real estate/tax coaches at $1k-$2k per referral.</p>
+                        <Badge variant="success">Infinite Scaling</Badge>
+                    </Card>
+                </div>
+            </div>
+        );
+
+        // --- 2. Bank Playbook & Sequencing View ---
+        const SequencingView = () => {
+            const banks = [
+                { name: "JPMorgan Chase", rules: ["5/24 Rule (Under 5 personal cards in 24mo)", "2/30 Rule (Max 2 apps/30 days)", "Deposit $5,000 and wait 5 days before applying"], status: "Tier-1 Prime", color: "blue" },
+                { name: "American Express", rules: ["1/5 Rule (1 credit card per 5 days)", "2/90 Rule (2 credit cards per 90 days)", "Once per lifetime SUB (Welcome Offer)"], status: "Velocity Sensitive", color: "blue" },
+                { name: "Wells Fargo", rules: ["1/6 Rule (No new WF cards within 6 months)", "48-Month SUB Restriction", "Requires heavy banking relationship for high limits"], status: "Strict Velocity", color: "danger" },
+                { name: "Elan Financial", rules: ["Stacking Strategy: Split $80k across multiple regional banks", "Apply Bank 1 ($25k) + Bank 2 ($25k)", "Stop after 2 applications per round"], status: "Regional Hack", color: "success" },
+                { name: "Bank of America", rules: ["2/3/4 Rule (2 cards/30 days, 3/12mo, 4/24mo)", "Prefers existing deposit accounts", "Reports business cards selectively"], status: "Tier-1 Prime", color: "blue" }
+            ];
+
+            return (
+                <div className="space-y-6">
+                    <div className="mb-6">
+                        <h2 className="text-2xl font-bold text-gradient-gold mb-2">Institutional Velocity Matrices</h2>
+                        <p className="text-slate-400">Strict adherence to internal bank rules is required to avoid auto-denials and burned inquiries.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {banks.map((bank, i) => (
+                            <Card key={i} title={bank.name} icon="landmark" className="relative">
+                                <div className="absolute top-4 right-4"><Badge variant={bank.color}>{bank.status}</Badge></div>
+                                <ul className="mt-4 space-y-3">
+                                    {bank.rules.map((rule, idx) => (
+                                        <li key={idx} className="flex items-start gap-2 text-sm text-slate-300">
+                                            <i data-lucide="shield-alert" className="w-4 h-4 text-brand-accent flex-shrink-0 mt-0.5"></i>
+                                            {rule}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Card>
+                        ))}
+                    </div>
+
+                    <Card title="The 6 Levels of Economic Masonry" icon="bar-chart" className="mt-6">
+                        <div className="relative border-l border-brand-accent/30 ml-3 space-y-6 py-2">
+                            {[
+                                { title: "Level 1: Fix Credit", desc: "Remove negative items, sweep inquiries." },
+                                { title: "Level 2: Build File", desc: "Remove bad addresses, add primary Tier-1 tradelines, increase limits." },
+                                { title: "Level 3: 0% No-Doc Business Credit", desc: "Acquire $50k-$150k based solely on PG. Elan, Chase, Amex." },
+                                { title: "Level 4: Bank Statement Loans", desc: "Leverage cash flow (e.g., Quickbooks integrations) for lines of credit." },
+                                { title: "Level 5: Tax Return Loans", desc: "Submit first strong year of P&L/Taxes for larger commercial term loans." },
+                                { title: "Level 6: SBA Loans (SOP 50 10 7.1)", desc: "Multi-million dollar funding. Save UCC filings for this final stage." }
+                            ].map((level, i) => (
+                                <div key={i} className="pl-6 relative">
+                                    <div className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-brand-accent glow-gold"></div>
+                                    <h4 className="font-bold text-white text-sm">{level.title}</h4>
+                                    <p className="text-xs text-slate-400 mt-1">{level.desc}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </Card>
+                </div>
+            );
+        };
+
+        // --- 3. Economic Masonry (Unconventional) ---
+        const MasonryView = () => (
+            <div className="space-y-6">
+                <div className="mb-6">
+                    <h2 className="text-2xl font-bold text-gradient-gold mb-2">Economic Masonry: Advanced Tactics</h2>
+                    <p className="text-slate-400">Strategies to bypass conventional limitations ("Scratch PubCo" methodology).</p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <Card title="LexisNexis & Verification" icon="database" className="border-t-2 border-t-red-500">
+                        <h4 className="font-bold text-red-400 mb-2">DO NOT FREEZE LEXISNEXIS</h4>
+                        <p className="text-sm text-slate-300 mb-4">
+                            Contrary to popular credit repair advice, freezing LexisNexis kills high-level funding. Banks use it to verify the existence of the human. A "High Document Count" is a green flag.
+                        </p>
+                        <div className="bg-brand-900/50 p-3 rounded border border-white/5 text-xs text-slate-400">
+                            <strong>Action:</strong> If LexisNexis data is wrong, fix it at the source (Sunbiz, corporate filings). Wait 30 days for it to feed to LexisNexis, then apply.
+                        </div>
+                    </Card>
+
+                    <Card title="Corporate Structuring" icon="briefcase" className="border-t-2 border-t-brand-accent">
+                        <h4 className="font-bold text-brand-glow mb-2">Shelf Corporations</h4>
+                        <p className="text-sm text-slate-300 mb-4">
+                            Banks prefer aged entities. Instead of fighting for $10k with a brand new LLC, sell the client a 2-year-old Shelf Corp for $5,000, then fund them for $150,000.
+                        </p>
+                        <div className="bg-brand-900/50 p-3 rounded border border-white/5 text-xs text-slate-400">
+                            <strong>Backup Plan:</strong> Have multiple entities. If "Willie Corp" gets blacklisted or maxed out, use "Leroy Corp" for the next round.
+                        </div>
+                    </Card>
+
+                    <Card title="The Relationship Manager" icon="user-check" className="border-t-2 border-t-blue-500 md:col-span-2">
+                        <div className="flex items-start gap-4">
+                            <div className="p-3 bg-blue-900/30 rounded-lg border border-blue-500/30">
+                                <i data-lucide="handshake" className="w-8 h-8 text-blue-400"></i>
+                            </div>
+                            <div>
+                                <h4 className="font-bold text-white mb-1">The Secret Weapon</h4>
+                                <p className="text-sm text-slate-300 mb-2">
+                                    Never apply purely online if aiming for >$50k. Build relationships with Branch Managers (e.g., "Miss Deb at PNC"). 
+                                    They will tell you the exact underwriting parameters (e.g., "Deposit $3k, wait 30 days, I can get you $25k").
+                                </p>
+                                <p className="text-sm text-slate-300">
+                                    Applying through an RM puts a human name on the application, bypassing automated AI fraud filters that assume online apps are synthetic identities.
+                                </p>
+                            </div>
+                        </div>
+                    </Card>
+                </div>
+            </div>
+        );
+
+        // --- 4. The Funnel (AI Gatekeeper) ---
+        const FunnelView = () => {
+            const [step, setStep] = useState(0);
+            const [answers, setAnswers] = useState({});
+            const [result, setResult] = useState(null);
+
+            const questions = [
+                { id: "fico", title: "What is your estimated personal credit score (FICO)?", 
+                  options: [
+                      { label: "720+ (Elite)", val: "A" },
+                      { label: "680 - 719 (Good)", val: "B" },
+                      { label: "650 - 679 (Needs Optimization)", val: "C" },
+                      { label: "Below 650 (Needs Repair)", val: "D" }
+                  ] 
+                },
+                { id: "entity", title: "Is your business currently structured as an LLC or Corporation?", 
+                  options: [
+                      { label: "Yes, it’s a clean LLC/Corp", val: "A" },
+                      { label: "No, I haven't started one yet (Need Shelf Corp)", val: "B" }
+                  ]
+                },
+                { id: "age", title: "How long has your business entity been active?", 
+                  options: [
+                      { label: "2+ Years (Gold Mine)", val: "A" },
+                      { label: "Less than 6 Months (Startup)", val: "B" }
+                  ]
+                },
+                { id: "revenue", title: "What is your average monthly business revenue?", 
+                  options: [
+                      { label: "$50,000+", val: "A" },
+                      { label: "$0 - $5,000 (Startup)", val: "B" }
+                  ]
+                },
+                { id: "fee", title: "Are you prepared to pay a 10% Success Fee after funding is secured?", 
+                  options: [
+                      { label: "Yes, I understand.", val: "A" },
+                      { label: "No.", val: "F" }
+                  ]
+                }
+            ];
+
+            const handleAnswer = (val) => {
+                const newAnswers = { ...answers, [questions[step].id]: val };
+                setAnswers(newAnswers);
+                
+                if (val === "F") {
+                    setResult("DISQUALIFIED");
+                    return;
+                }
+
+                if (step < questions.length - 1) {
+                    setStep(step + 1);
+                } else {
+                    calculateResult(newAnswers);
+                }
+            };
+
+            const calculateResult = (ans) => {
+                if (ans.fico === "D") setResult("CREDIT_REPAIR");
+                else if (ans.fico === "A" && ans.entity === "A") setResult("A_TIER");
+                else if (ans.fico === "A" && ans.entity === "B") setResult("SHELF_CORP_LEAD");
+                else setResult("STARTUP_TIER");
+            };
+
+            const reset = () => { setStep(0); setAnswers({}); setResult(null); };
+
+            return (
+                <div className="space-y-6">
+                    <div className="mb-6">
+                        <h2 className="text-2xl font-bold text-gradient-gold mb-2">Automated AI Lead Gating</h2>
+                        <p className="text-slate-400">Powered by GoHighLevel. Automatically route leads based on The 7 Critical Questions to protect your calendar.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <Card title="Live Funnel Simulator" icon="filter" className="flex flex-col min-h-[400px]">
+                            {!result ? (
+                                <div className="flex-1 flex flex-col justify-center animate-fade-in">
+                                    <div className="mb-6">
+                                        <Badge variant="gold">Question {step + 1} of {questions.length}</Badge>
+                                        <h3 className="text-xl font-bold mt-3 text-white">{questions[step].title}</h3>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {questions[step].options.map((opt, i) => (
+                                            <button 
+                                                key={i}
+                                                onClick={() => handleAnswer(opt.val)}
+                                                className="w-full text-left p-4 rounded-lg bg-brand-900 border border-brand-accent/20 hover:border-brand-accent/60 hover:bg-brand-accent/10 transition-all text-slate-200 font-medium"
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex-1 flex flex-col items-center justify-center text-center animate-fade-in">
+                                    {result === 'A_TIER' && (
+                                        <>
+                                            <div className="w-16 h-16 rounded-full bg-emerald-900/50 border-2 border-emerald-500 flex items-center justify-center mb-4 glow-gold">
+                                                <i data-lucide="calendar-check" className="w-8 h-8 text-emerald-400"></i>
+                                            </div>
+                                            <h3 className="text-2xl font-bold text-emerald-400 mb-2">A-Tier Funding Lead</h3>
+                                            <p className="text-slate-400 mb-6">Action: Show Calendar Link immediately for 1-on-1 strategy session.</p>
+                                        </>
+                                    )}
+                                    {result === 'SHELF_CORP_LEAD' && (
+                                        <>
+                                            <div className="w-16 h-16 rounded-full bg-blue-900/50 border-2 border-blue-500 flex items-center justify-center mb-4">
+                                                <i data-lucide="briefcase" className="w-8 h-8 text-blue-400"></i>
+                                            </div>
+                                            <h3 className="text-2xl font-bold text-blue-400 mb-2">Upside Down T Opportunity</h3>
+                                            <p className="text-slate-400 mb-6">Action: Route to Shelf Corp Sales Team. Sell aged LLC for $5k before funding.</p>
+                                        </>
+                                    )}
+                                    {result === 'CREDIT_REPAIR' && (
+                                        <>
+                                            <div className="w-16 h-16 rounded-full bg-amber-900/50 border-2 border-amber-500 flex items-center justify-center mb-4">
+                                                <i data-lucide="wrench" className="w-8 h-8 text-amber-400"></i>
+                                            </div>
+                                            <h3 className="text-2xl font-bold text-amber-400 mb-2">Credit Repair Lead</h3>
+                                            <p className="text-slate-400 mb-6">Action: Redirect to credit repair VSL/Checkout page. Put in 90-day waiting room.</p>
+                                        </>
+                                    )}
+                                    {result === 'DISQUALIFIED' && (
+                                        <>
+                                            <div className="w-16 h-16 rounded-full bg-red-900/50 border-2 border-red-500 flex items-center justify-center mb-4">
+                                                <i data-lucide="x-circle" className="w-8 h-8 text-red-400"></i>
+                                            </div>
+                                            <h3 className="text-2xl font-bold text-red-400 mb-2">Disqualified (Tire Kicker)</h3>
+                                            <p className="text-slate-400 mb-6">Action: Redirect to free YouTube playlist. Protect your time.</p>
+                                        </>
+                                    )}
+                                    {result === 'STARTUP_TIER' && (
+                                        <>
+                                            <div className="w-16 h-16 rounded-full bg-blue-900/50 border-2 border-blue-500 flex items-center justify-center mb-4">
+                                                <i data-lucide="rocket" className="w-8 h-8 text-blue-400"></i>
+                                            </div>
+                                            <h3 className="text-2xl font-bold text-blue-400 mb-2">Startup / 0% Funding</h3>
+                                            <p className="text-slate-400 mb-6">Action: Route to specific call about 0% Interest Credit Stacking.</p>
+                                        </>
+                                    )}
+                                    <button onClick={reset} className="px-6 py-2 rounded-lg bg-slate-800 text-white hover:bg-slate-700 transition-colors">
+                                        Reset Simulator
+                                    </button>
+                                </div>
+                            )}
+                        </Card>
+
+                        <Card title="The Tech Stack (Chief of Everything)" icon="cpu">
+                            <div className="space-y-4">
+                                <div className="p-3 bg-brand-900/50 rounded border border-white/5">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <Badge variant="blue">HeyGen & AdCreative</Badge>
+                                        <span className="text-sm font-bold text-white">Marketing & VSL</span>
+                                    </div>
+                                    <p className="text-xs text-slate-400">AI generates high-converting video sales letters and hundreds of Facebook/IG ad variations focused on business credit.</p>
+                                </div>
+                                <div className="p-3 bg-brand-900/50 rounded border border-white/5">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <Badge variant="gold">GoHighLevel (GHL)</Badge>
+                                        <span className="text-sm font-bold text-white">The Operating System</span>
+                                    </div>
+                                    <p className="text-xs text-slate-400">Acts as the automated gatekeeper. Uses AI SMS/DM setters to run the 7-question logic and route to calendar or repair.</p>
+                                </div>
+                                <div className="p-3 bg-brand-900/50 rounded border border-white/5">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <Badge variant="success">Lyzr AI / Datagrid</Badge>
+                                        <span className="text-sm font-bold text-white">The Underwriter</span>
+                                    </div>
+                                    <p className="text-xs text-slate-400">Agentic AIs read bank statements to calculate Debt-Service Coverage Ratios (DSCR) and predict exact Tier-1 bank approvals.</p>
+                                </div>
+                            </div>
+                        </Card>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Main App Shell ---
+        const App = () => {
+            const [activeTab, setActiveTab] = useState("dashboard");
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            });
+
+            const tabs = [
+                { id: "dashboard", label: "Master Plan Overview", icon: "layout-dashboard" },
+                { id: "sequencing", label: "Capital Sequencing & Banks", icon: "landmark" },
+                { id: "masonry", label: "Economic Masonry", icon: "crown" },
+                { id: "funnel", label: "AI Lead Funnel", icon: "filter" }
+            ];
+
+            return (
+                <div className="flex h-screen text-slate-200">
+                    {/* Sidebar */}
+                    <aside className="w-72 glass-panel border-r border-y-0 border-l-0 flex flex-col z-10 hidden md:flex">
+                        <div className="p-6 border-b border-brand-accent/10 bg-black/40">
+                            <h1 className="text-xl font-black tracking-tighter text-white mb-1">
+                                CAPITAL<span className="text-brand-accent">ARCHITECT</span>
+                            </h1>
+                            <div className="text-[10px] uppercase tracking-[0.2em] text-brand-glow font-mono">Master OS v3.0 (Scale)</div>
+                        </div>
+
+                        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+                            {tabs.map(tab => (
+                                <button 
+                                    key={tab.id}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
+                                        activeTab === tab.id 
+                                        ? "bg-brand-accent/10 text-brand-glow border border-brand-accent/30 shadow-[inset_0_0_15px_rgba(212,175,55,0.1)]" 
+                                        : "text-slate-400 hover:bg-white/5 hover:text-slate-200 border border-transparent"
+                                    }`}
+                                >
+                                    <i data-lucide={tab.icon} className="w-4 h-4"></i>
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </nav>
+                        
+                        <div className="p-5 border-t border-brand-accent/10 bg-black/40">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs text-slate-400">Funding Run Rate</span>
+                                <span className="text-sm font-mono text-emerald-400 font-bold">$1.2M/yr</span>
+                            </div>
+                        </div>
+                    </aside>
+
+                    {/* Main Content */}
+                    <main className="flex-1 flex flex-col relative overflow-hidden z-0">
+                        <header className="h-16 flex-shrink-0 glass-panel border-b border-x-0 border-t-0 flex items-center justify-between px-6">
+                            <div className="md:hidden font-bold text-brand-accent">CAPITAL ARCHITECT</div>
+                            
+                            <div className="hidden md:flex items-center gap-3 bg-brand-900/80 border border-brand-accent/20 px-3 py-1.5 rounded-full text-xs font-mono text-slate-400">
+                                <i data-lucide="shield-check" className="w-3 h-3 text-emerald-400"></i>
+                                GoHighLevel Funnel: ACTIVE
+                            </div>
+
+                            <div className="flex items-center gap-4">
+                                <div className="text-right hidden sm:block">
+                                    <div className="text-sm font-bold text-white leading-tight">Financial Architect</div>
+                                    <div className="text-[10px] text-brand-glow font-mono">OWNER ACCESS</div>
+                                </div>
+                                <div className="w-9 h-9 rounded-full bg-brand-900 border-2 border-brand-accent flex items-center justify-center glow-gold">
+                                    <i data-lucide="crown" className="w-4 h-4 text-brand-accent"></i>
+                                </div>
+                            </div>
+                        </header>
+
+                        <div className="flex-1 overflow-auto p-6 md:p-8">
+                            <div className="max-w-6xl mx-auto pb-12">
+                                {activeTab === "dashboard" && <DashboardView />}
+                                {activeTab === "sequencing" && <SequencingView />}
+                                {activeTab === "masonry" && <MasonryView />}
+                                {activeTab === "funnel" && <FunnelView />}
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
