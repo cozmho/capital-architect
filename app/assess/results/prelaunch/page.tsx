@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CONTACT_EMAIL || "support@capitalarchitect.tech";
 
 const roadmapUrl =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_URL ||
-  "mailto:team@capitalarchitect.tech?subject=Pre-Launch%20Funding%20Waitlist";
+  `mailto:${contactEmail}?subject=Capital%20Architect%20Funding%20Roadmap`;
 
 interface VerdicData {
   score: number;
@@ -44,6 +45,8 @@ export default function PrelaunchPage() {
             Pre-Launch — Build the Foundation
           </div>
         </div>
+
+        <AiScorecardPanel />
 
         {/* Diagnosis */}
         <div className="results-content">
@@ -137,7 +140,7 @@ export default function PrelaunchPage() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Book Your Strategy Call
+              Unlock Your Funding Roadmap — $350
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M5 12h14M12 5l7 7-7 7" />
               </svg>
@@ -145,7 +148,9 @@ export default function PrelaunchPage() {
           </div>
 
           <p className="results-fine">
-            15-minute assessment • Path forward • No pitch, pure execution
+            Includes your complete pre-launch roadmap, personal credit repair
+            strategy, entity formation guide, first business credit applications,
+            and full dashboard access.
           </p>
         </div>
       </div>

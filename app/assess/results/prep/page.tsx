@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { TrendingUp } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CONTACT_EMAIL || "support@capitalarchitect.tech";
@@ -48,6 +49,8 @@ export default function PrepPage() {
           </div>
         )}
 
+        <AiScorecardPanel />
+
         {!data?.score && (
           <div className="mb-8 flex justify-center">
             <div className="rounded-full bg-yellow-500/20 p-6">
@@ -68,7 +71,7 @@ export default function PrepPage() {
             Your fundability is within reach. A few structural fixes and you&apos;re in Tier A territory.
           </p>
           <p className="mt-4 text-zinc-400">
-            Next step: strategy call to map your funding path and discuss options.
+            Our Funding Readiness Intensive handles entity setup, credit positioning, and underwriting prep in one focused engagement.
           </p>
         </div>
 
@@ -78,15 +81,15 @@ export default function PrepPage() {
             target="_blank"
             className="inline-block w-full rounded-lg bg-yellow-500 px-8 py-5 text-lg font-semibold text-[#060A14] transition hover:bg-yellow-400"
           >
-            Book Your Strategy Call
+            Start Your Funding Readiness Intensive — $1,500
           </Link>
           <p className="text-sm text-zinc-500">
-            Quick assessment • Path forward • No pitch, pure execution
+            14-day program • Entity + Credit + Documentation • Tier A target
           </p>
         </div>
 
         <div className="mt-16 space-y-6 text-left">
-          <h2 className="font-serif text-2xl font-semibold text-white">Next Steps:</h2>
+          <h2 className="font-serif text-2xl font-semibold text-white">What You Get:</h2>
           <div className="space-y-4">
             {[
               "Business entity formation or optimization",

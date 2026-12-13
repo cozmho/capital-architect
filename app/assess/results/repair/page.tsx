@@ -4,13 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CONTACT_EMAIL || "support@capitalarchitect.tech";
 
 const repairKitUrl =
   process.env.NEXT_PUBLIC_REPAIR_KIT_URL ||
-  "mailto:team@capitalarchitect.tech?subject=Funding%20Readiness%20Waitlist";
+  `mailto:${contactEmail}?subject=Capital%20Architect%20Repair%20Kit`;
 
 interface VerdicData {
   score: number;
@@ -47,6 +48,8 @@ export default function RepairPage() {
           </div>
         )}
 
+        <AiScorecardPanel />
+
         {!data?.score && (
           <div className="mb-8 flex justify-center">
             <div className="rounded-full bg-red-500/20 p-6">
@@ -75,15 +78,15 @@ export default function RepairPage() {
             target="_blank"
             className="inline-block w-full rounded-lg bg-red-500 px-8 py-5 text-lg font-semibold text-white transition hover:bg-red-600"
           >
-            Book Your Strategy Call
+            Get the DIY Credit Repair Guide
           </Link>
           <p className="text-sm text-zinc-500">
-            15-minute assessment • Path forward • No pitch, pure execution
+            $47 • Step-by-step disputation process • Letter templates included
           </p>
         </div>
 
         <div className="mt-16 space-y-6 text-left">
-          <h2 className="font-serif text-2xl font-semibold text-white">Next Steps:</h2>
+          <h2 className="font-serif text-2xl font-semibold text-white">What&apos;s Inside:</h2>
           <div className="space-y-4">
             {[
               "How to pull and audit your credit reports (all 3 bureaus)",

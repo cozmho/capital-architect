@@ -1,12 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
-import type { Stripe } from 'stripe';
 import { getPrismaClient } from "@/lib/prisma";
 import { headers } from "next/headers";
+import Stripe from "stripe";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   const body = await req.text();
   const signature = (await headers()).get("stripe-signature") as string;
 
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     return new NextResponse(`Webhook Error: ${msg}`, { status: 400 });
   }
 
-  const session = event.data.object as any;
+  const session = event.data.object as Stripe.Checkout.Session;
 
   switch (event.type) {
     case "checkout.session.completed": {
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
               paidAmount: session.amount_total,
               paidAt: new Date(),
               stripeSessionId: session.id,
-              stripeCustomerId: session.customer || null,
+              stripeCustomerId: typeof session.customer === 'string' ? session.customer : (session.customer?.id || null),
               status: statusMap[productType] || "PAID_READY_INTENSIVE",
               notes: (lead.notes ?? "") + `\n[Stripe] Payment received for ${productType}. Session: ${session.id}`,
             },
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
               paidAmount: session.amount_total,
               paidAt: new Date(),
               stripeSessionId: session.id,
-              stripeCustomerId: session.customer || null,
+              stripeCustomerId: typeof session.customer === 'string' ? session.customer : (session.customer?.id || null),
               tier: metadata?.tier || "B",
               source: "stripe_checkout",
               notes: `[Stripe] New lead created from payment. Session: ${session.id}`,
@@ -101,7 +101,7 @@ export async function POST(req: Request) {
     }
 
     case "payment_intent.payment_failed": {
-      const failedIntent = event.data.object as any;
+      const failedIntent = event.data.object as Stripe.PaymentIntent;
       const failEmail = failedIntent.receipt_email || failedIntent.last_payment_error?.payment_method?.billing_details?.email;
       const failReason = failedIntent.last_payment_error?.message || "Unknown failure";
 
@@ -130,7 +130,7 @@ export async function POST(req: Request) {
     }
 
     case "charge.refunded": {
-      const refundedCharge = event.data.object as any;
+      const refundedCharge = event.data.object as Stripe.Charge;
       const refundEmail = refundedCharge.billing_details?.email || refundedCharge.receipt_email;
 
       if (refundEmail) {
@@ -155,12 +155,11 @@ export async function POST(req: Request) {
           console.error("DB update failed for charge.refunded:", dbError);
         }
       }
+
       break;
     }
-
     default:
       console.log(`Unhandled event type ${event.type}`);
-      break;
   }
 
   return new NextResponse("Success", { status: 200 });

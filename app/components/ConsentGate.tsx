@@ -25,12 +25,28 @@ export default function ConsentGate({
   const [consentGranted, setConsentGranted] = useState(false);
 
   useEffect(() => {
+    // Defer state update to next tick to avoid synchronous setState
+    // in effect that can cause cascading renders
+    let mounted = true;
     try {
-      setConsentGranted(localStorage.getItem(CONSENT_KEY) === "granted");
+      const stored = localStorage.getItem(CONSENT_KEY);
+      const granted = stored === "granted";
+      setTimeout(() => {
+        if (mounted) {
+          setConsentGranted(granted);
+        }
+      }, 0);
     } catch {
       // localStorage unavailable — do not render gated content
-      setConsentGranted(false);
+      setTimeout(() => {
+        if (mounted) {
+          setConsentGranted(false);
+        }
+      }, 0);
     }
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   if (!consentGranted) return fallback;

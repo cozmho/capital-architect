@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CONTACT_EMAIL || "support@capitalarchitect.tech";
@@ -46,6 +47,8 @@ export default function ReadyPage() {
             </div>
           </div>
         )}
+
+        <AiScorecardPanel />
 
         {!data?.score && (
           <div className="mb-8 flex justify-center">

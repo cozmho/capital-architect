@@ -4,6 +4,7 @@ import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   calculateVerdicScore,
+  runAiVerdicAudit,
   BusinessFormData,
   PreBusinessFormData,
 } from "@/app/actions/verdic";
@@ -207,7 +208,10 @@ export default function AssessPage() {
           ? ({ ...bizForm, path: "business" } as BusinessFormData)
           : ({ ...preForm, path: "pre-business" } as PreBusinessFormData);
 
-      const result = await calculateVerdicScore(formData);
+      const [result, aiAudit] = await Promise.all([
+        calculateVerdicScore(formData),
+        runAiVerdicAudit(formData),
+      ]);
 
       sessionStorage.setItem(
         "verdicResult",
@@ -220,6 +224,7 @@ export default function AssessPage() {
           fullName: path === "business" ? bizForm.fullName : preForm.fullName,
           email: path === "business" ? bizForm.email : preForm.email,
           businessName: path === "business" ? bizForm.businessName : "",
+          aiScorecard: aiAudit.ok ? aiAudit.scorecard : null,
         })
       );
 

@@ -12,12 +12,29 @@ export default function AnalyticsGate() {
   const [consentGranted, setConsentGranted] = useState(false);
 
   useEffect(() => {
+    // Defer state update to next microtask to avoid synchronous setState
+    // in effect that can cause cascading renders
+    let mounted = true;
     try {
-      setConsentGranted(localStorage.getItem("ca_cookie_consent") === "granted");
+      const stored = localStorage.getItem("ca_cookie_consent");
+      const granted = stored === "granted";
+      // Use setTimeout to defer state update to next tick
+      setTimeout(() => {
+        if (mounted) {
+          setConsentGranted(granted);
+        }
+      }, 0);
     } catch {
       // localStorage unavailable — do not load analytics
-      setConsentGranted(false);
+      setTimeout(() => {
+        if (mounted) {
+          setConsentGranted(false);
+        }
+      }, 0);
     }
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   if (!consentGranted) return null;

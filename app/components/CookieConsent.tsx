@@ -14,15 +14,25 @@ export default function CookieConsent() {
 
   // Read stored consent on mount — hide banner if already decided
   useEffect(() => {
+    // Defer state updates to next tick to avoid synchronous setState
+    // in effect that can cause cascading renders
+    let mounted = true;
     try {
       const stored = localStorage.getItem(CONSENT_KEY);
       if (stored === "granted" || stored === "denied") {
-        setConsent(stored);
-        setVisible(false);
+        setTimeout(() => {
+          if (mounted) {
+            setConsent(stored);
+            setVisible(false);
+          }
+        }, 0);
       }
     } catch {
       // localStorage unavailable (private mode, etc.) — show banner
     }
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const handleSetConsent = (value: "granted" | "denied") => {
