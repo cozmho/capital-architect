@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import { clerk } from "@clerk/testing/playwright";
 
 async function chooseRadio(page: Page, field: string, value: string) {
   await page
@@ -330,74 +329,30 @@ test.describe("Capital Architect smoke tests", () => {
     }
   });
 
-  test("Auth pages load, signed-out nav hides Dashboard, and Clerk middleware protects dashboard", async ({
+  test("Nav removes Sign In and Dashboard, and /dashboard and /membership redirect cleanly to /assess", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(page.locator('a[href^="/dashboard"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/sign-in"], button.nav-signin')).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Open navigation menu" }).click();
     await expect(page.locator("#mobile-nav-drawer")).toBeVisible();
     await expect(page.locator('a[href^="/dashboard"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/sign-in"], button.nav-signin')).toHaveCount(0);
 
-    await page.goto("/sign-in");
-    await expect(page).toHaveURL(/\/sign-in/);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/assess$/);
 
-    await page.goto("/sign-up");
-    await expect(page).toHaveURL(/\/sign-up/);
-
-    await page.goto("/membership");
-    await expect(page).toHaveURL(/\/assess/);
-
-    const hasClerkKeys = Boolean(
-      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY &&
-        process.env.CLERK_SECRET_KEY &&
-        !/x{8,}/i.test(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
-        !/x{8,}/i.test(process.env.CLERK_SECRET_KEY)
-    );
-    if (hasClerkKeys) {
-      await page.goto("/dashboard/admin/scoring");
-      await expect(page).toHaveURL(/\/sign-in/);
-    }
-  });
-
-  test("Signed-in Clerk identity sees Dashboard in desktop/mobile nav and respects middleware.ts role access", async ({
-    page,
-  }) => {
-    test.skip(
-      !process.env.CLERK_TESTING_TOKEN || !process.env.TEST_USER_EMAIL,
-      "CLERK_TESTING_TOKEN and TEST_USER_EMAIL are required for Clerk test sign-in"
-    );
-
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/");
-    await clerk.signIn({ page, emailAddress: process.env.TEST_USER_EMAIL! });
-
-    await expect(
-      page.locator("nav .nav-links").getByRole("link", { name: "Dashboard" })
-    ).toBeVisible();
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-    await expect(
-      page.locator("#mobile-nav-drawer").getByRole("link", { name: "Dashboard" })
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Close navigation menu" }).click();
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/dashboard/client");
+    await expect(page).toHaveURL(/\/assess$/);
 
     await page.goto("/dashboard/admin/scoring");
+    await expect(page).toHaveURL(/\/assess$/);
 
-    if (process.env.TEST_USER_IS_ADMIN === "true") {
-      await expect(page).toHaveURL(/\/dashboard\/admin\/scoring$/);
-      await expect(
-        page.getByRole("heading", { name: "God-Mode Dashboard" })
-      ).toBeVisible();
-    } else {
-      await expect(page).toHaveURL((url) =>
-        ["/", "/dashboard/closer", "/dashboard/setter"].includes(url.pathname)
-      );
-    }
+    await page.goto("/membership");
+    await expect(page).toHaveURL(/\/assess$/);
   });
 
   test("Public routes have no horizontal overflow at 390px and 1440px", async ({
@@ -551,6 +506,12 @@ test.describe("Capital Architect smoke tests", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Open navigation menu" }).click();
     await expect(page.locator("#mobile-nav-drawer")).toBeVisible();
+    await page.waitForTimeout(300);
+
+    // /assess desktop + mobile prefetch verification
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/assess", { waitUntil: "load" });
+    await page.locator("footer").scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
 
     const internalPaths = await page.evaluate(() => {

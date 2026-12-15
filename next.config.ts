@@ -13,6 +13,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/dashboard",
+        destination: "/assess",
+        permanent: true,
+      },
+      {
+        source: "/dashboard/:path*",
+        destination: "/assess",
+        permanent: true,
+      },
+      {
         source: "/membership",
         destination: "/assess",
         permanent: true,

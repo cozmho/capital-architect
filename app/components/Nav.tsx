@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SignInButton, UserButton, Show } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { navConfig } from "@/config/navigation";
@@ -10,7 +9,8 @@ interface NavProps {
   clerkEnabled?: boolean;
 }
 
-export default function Nav({ clerkEnabled = true }: NavProps) {
+export default function Nav({ clerkEnabled }: NavProps = {}) {
+  void clerkEnabled;
   const pathname = usePathname();
   const [openPathname, setOpenPathname] = useState<string | null>(null);
   const menuOpen = openPathname === pathname;
@@ -50,33 +50,6 @@ export default function Nav({ clerkEnabled = true }: NavProps) {
               </Link>
             </li>
           ))}
-
-          {clerkEnabled && (
-            <>
-              <Show when="signed-out">
-                <li>
-                  <SignInButton mode="redirect">
-                    <button type="button" className="nav-signin">
-                      Sign In
-                    </button>
-                  </SignInButton>
-                </li>
-              </Show>
-              <Show when="signed-in">
-                <li>
-                  <Link
-                    href="/dashboard/client"
-                    className={pathname?.startsWith("/dashboard") ? "active" : undefined}
-                  >
-                    Dashboard
-                  </Link>
-                </li>
-                <li>
-                  <UserButton />
-                </li>
-              </Show>
-            </>
-          )}
 
           <li>
             <Link href={header.actions.primaryCta.href} className="nav-cta">
@@ -158,30 +131,6 @@ export default function Nav({ clerkEnabled = true }: NavProps) {
             >
               {header.actions.primaryCta.label}
             </Link>
-            {clerkEnabled && (
-              <>
-                <Show when="signed-out">
-                  <SignInButton mode="redirect">
-                    <button
-                      type="button"
-                      className="btn-ghost mobile-menu-cta"
-                      onClick={closeMenu}
-                    >
-                      Sign In
-                    </button>
-                  </SignInButton>
-                </Show>
-                <Show when="signed-in">
-                  <Link
-                    href="/dashboard/client"
-                    className="btn-ghost mobile-menu-cta"
-                    onClick={closeMenu}
-                  >
-                    Dashboard
-                  </Link>
-                </Show>
-              </>
-            )}
           </div>
         </div>
       </div>
