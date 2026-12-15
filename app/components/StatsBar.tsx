@@ -17,7 +17,7 @@ const stats: StatItem[] = [
 ];
 
 export default function StatsBar() {
-  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.2 });
+  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.05 });
 
   // Container variants for staggered reveal
   const containerVariants = {
@@ -26,33 +26,34 @@ export default function StatsBar() {
       opacity: 1,
       transition: {
         staggerChildren: 0.12,
-        delayChildren: 0.1,
+        delayChildren: 0.05,
       },
     },
   };
 
   // Individual stat variants
   const statVariants = {
-    hidden: { opacity: 0, y: 30, scale: 0.9 },
+    hidden: { opacity: 0, y: 24, scale: 0.95 },
     visible: {
       opacity: 1,
       y: 0,
       scale: 1,
       transition: {
+        type: "spring" as const,
         damping: 22,
-        stiffness: 100,
+        stiffness: 120,
       },
     },
     hover: {
       scale: 1.02,
       y: -4,
-      transition: { damping: 20, stiffness: 300 },
+      transition: { type: "spring" as const, damping: 20, stiffness: 300 },
     },
   };
 
   // Counter animation variants
   const counterVariants = {
-    initial: { opacity: 0, scale: 0.8 },
+    initial: { opacity: 0, scale: 0.9 },
     animate: { opacity: 1, scale: 1 },
   };
 

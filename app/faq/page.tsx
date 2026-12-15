@@ -5,18 +5,18 @@ export const metadata = {
 
 export default function FAQPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Frequently Asked Questions</h1>
-      
+
       <h2>How does the $497 Fundability Audit work?</h2>
       <p>
-        Our audit is an automated scoring process that analyzes your business profile, credit factors, 
+        Our audit is an automated scoring process that analyzes your business profile, credit factors,
         and financial data to generate a Verdic Score (0-850) with specific, actionable recommendations.
       </p>
-      
+
       <h2>What is the Verdic Underwriting Engine?</h2>
       <p>
-        Verdic is Capital Architect's proprietary automated underwriting system that evaluates fundability 
+        Verdic is Capital Architect&apos;s proprietary automated underwriting system that evaluates fundability
         factors and provides deterministic fixes for credit issues, enabling 48-72 hour turnaround times.
       </p>
       

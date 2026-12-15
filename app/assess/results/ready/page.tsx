@@ -1,13 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
-import {
-  readStoredVerdicResult,
-  type StoredVerdicData,
-} from "@/app/_components/CheckoutButton";
+import { useStoredVerdicResult } from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -18,9 +13,10 @@ const strategyCallUrl =
   `mailto:${contactEmail}?subject=Capital%20Architect%20Strategy%20Call`;
 
 export default function ReadyPage() {
-  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
+  const data = useStoredVerdicResult();
 
   const firstName = data?.fullName?.split(" ")[0];
+  const isHttpBookingUrl = /^https?:\/\//i.test(strategyCallUrl);
 
   return (
     <main className="min-h-screen bg-[#060A14] px-6 py-16 text-zinc-100">
@@ -42,7 +38,7 @@ export default function ReadyPage() {
 
         <AiScorecardPanel />
 
-        {!data?.score && (
+        {data?.score == null && (
           <div className="mb-8 flex justify-center">
             <div className="rounded-full bg-[#C8A84B]/20 p-6">
               <CheckCircle2 className="h-16 w-16 text-[#C8A84B]" />
@@ -65,13 +61,14 @@ export default function ReadyPage() {
         </div>
 
         <div className="mt-12 space-y-4">
-          <Link
+          <a
             href={strategyCallUrl}
-            target="_blank"
+            target={isHttpBookingUrl ? "_blank" : undefined}
+            rel={isHttpBookingUrl ? "noopener noreferrer" : undefined}
             className="inline-block w-full rounded-lg bg-[#C8A84B] px-8 py-5 text-lg font-semibold text-[#060A14] transition hover:bg-[#B89A42]"
           >
             Book Your Strategy Call
-          </Link>
+          </a>
           <p className="text-sm text-zinc-500">
             15-minute call • No pitch • Pure execution planning
           </p>

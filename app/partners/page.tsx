@@ -5,13 +5,13 @@ export const metadata = {
 
 export default function PartnersPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Affiliate & Partner Program</h1>
       <p className="text-muted">
-        Become an Capital Architect partner and refer clients to our fundability and funding solutions.
+        Become a Capital Architect partner and refer clients to our fundability and funding solutions.
       </p>
-      
-      <h2>Who We're Looking For</h2>
+
+      <h2>Who We&apos;re Looking For</h2>
       <ul>
         <li>CPAs and tax professionals</li>
         <li>Business consultants and coaches</li>

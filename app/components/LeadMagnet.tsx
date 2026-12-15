@@ -22,12 +22,6 @@ const fieldVariants = {
   visible: { opacity: 1, x: 0 },
 };
 
-// Shimmer effect for button
-const shimmerVariants = {
-  initial: { backgroundPosition: "-200% 0" },
-  animate: { backgroundPosition: "200% 0" },
-};
-
 export default function LeadMagnet() {
   const [form, setForm] = useState({ name: "", email: "", business: "" });
   const [submitted, setSubmitted] = useState(false);

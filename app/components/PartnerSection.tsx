@@ -33,7 +33,7 @@ const features = [
 
 export default function PartnerSection() {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.1 });
+  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.05 });
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Staggered container variants

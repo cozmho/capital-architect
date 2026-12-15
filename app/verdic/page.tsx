@@ -5,10 +5,10 @@ export const metadata = {
 
 export default function VerdicPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Verdic Underwriting Engine</h1>
       <p className="text-muted">
-        Capital Architect's proprietary automated underwriting system for business fundability optimization.
+        Capital Architect&apos;s proprietary automated underwriting system for business fundability optimization.
       </p>
       
       <h2>How Verdic Works</h2>

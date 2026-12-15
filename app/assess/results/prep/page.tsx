@@ -1,12 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { TrendingUp } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
-import CheckoutButton, {
-  readStoredVerdicResult,
-  type StoredVerdicData,
-} from "@/app/_components/CheckoutButton";
+import CheckoutButton, { useStoredVerdicResult } from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -18,7 +14,7 @@ const prepCheckoutUrl =
   `mailto:${contactEmail}?subject=Capital%20Architect%20Funding%20Readiness%20Intensive`;
 
 export default function PrepPage() {
-  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
+  const data = useStoredVerdicResult();
 
   const firstName = data?.fullName?.split(" ")[0];
 
@@ -42,7 +38,7 @@ export default function PrepPage() {
 
         <AiScorecardPanel />
 
-        {!data?.score && (
+        {data?.score == null && (
           <div className="mb-8 flex justify-center">
             <div className="rounded-full bg-yellow-500/20 p-6">
               <TrendingUp className="h-16 w-16 text-yellow-500" />

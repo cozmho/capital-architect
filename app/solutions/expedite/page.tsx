@@ -5,7 +5,7 @@ export const metadata = {
 
 export default function ExpeditePage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Expedite Underwriting Process</h1>
       <p className="text-muted">
         Fast-track your funding with our expedited underwriting and verification service.

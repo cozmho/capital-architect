@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 const CONSENT_KEY = "ca_cookie_consent";
-const COOKIE_POLICY_URL = "/cookies";
+const COOKIE_POLICY_URL = "/policies/cookies";
 
 type ConsentState = "pending" | "granted" | "denied";
 

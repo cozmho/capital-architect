@@ -8,10 +8,18 @@ export const navConfig = {
     actions: {
       contactEmail: "support@capitalarchitect.tech",
       primaryCta: {
-        label: "START AUDIT",
+        label: "Start Audit",
         href: "/assess",
       },
     },
+    primaryLinks: [
+      { label: "Verdic", href: "/verdic" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "Education", href: "/education" },
+      { label: "Partners", href: "/partners" },
+      { label: "About", href: "/about" },
+      { label: "FAQ", href: "/faq" },
+    ],
     sections: [
       {
         title: "Quick Navigation",
@@ -42,9 +50,9 @@ export const navConfig = {
     copy: "48–72 hour turnaround with deterministic Verdic knockout fixes.",
   },
   policyLinks: [
-    { label: "Privacy", href: "/page/policies/privacy" },
-    { label: "Terms", href: "/page/policies/terms" },
-    { label: "Cookies", href: "/page/policies/cookies" },
+    { label: "Privacy", href: "/policies/privacy" },
+    { label: "Terms", href: "/policies/terms" },
+    { label: "Cookies", href: "/policies/cookies" },
   ],
   footer: {
     columns: [
@@ -73,11 +81,11 @@ export const navConfig = {
       {
         title: "Company",
         links: [
-          { label: "About", href: "/about" },
-          { label: "Contact", href: "/contact" },
-          { label: "Privacy", href: "/page/policies/privacy" },
-          { label: "Terms", href: "/page/policies/terms" },
-          { label: "Cookies", href: "/page/policies/cookies" },
+          { label: "Free Assessment", href: "/assess" },
+          { label: "Contact", href: "mailto:support@capitalarchitect.tech" },
+          { label: "Privacy", href: "/policies/privacy" },
+          { label: "Terms", href: "/policies/terms" },
+          { label: "Cookies", href: "/policies/cookies" },
         ],
       },
     ],

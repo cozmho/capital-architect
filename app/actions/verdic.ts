@@ -19,8 +19,6 @@ import { getPrismaClient } from "@/lib/prisma";
 import {
   calculateVerdicScoreSync,
   validateVerdicFormData,
-  type BusinessFormData,
-  type PreBusinessFormData,
   type IntakeFormData,
   type VerdicResult,
 } from "@/lib/scoring-logic";
@@ -28,13 +26,6 @@ import { sendAssessmentCompleteEmail, sendAdminNewLeadAlert } from "./emails";
 
 const prisma = getPrismaClient();
 const DUPLICATE_SUBMISSION_WINDOW_MS = 5 * 60 * 1000;
-
-export type {
-  BusinessFormData,
-  PreBusinessFormData,
-  IntakeFormData,
-  VerdicResult,
-};
 
 function sanitizePromptField(value: string, maxLength = 120): string {
   return value.replace(/[\r\n\t]+/g, " ").trim().slice(0, maxLength);

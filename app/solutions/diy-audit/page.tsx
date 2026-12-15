@@ -5,7 +5,7 @@ export const metadata = {
 
 export default function DiyAuditPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Express DIY Fundability Audit</h1>
       <p className="text-muted">
         Self-service credit diagnosis and remediation for entrepreneurs ready to fix their fundability.

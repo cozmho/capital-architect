@@ -5,7 +5,7 @@ export const metadata = {
 
 export default function FundingPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Business & Personal Funding</h1>
       <p className="text-muted">
         Connect with institutional and private capital sources matched to your Verdic score.

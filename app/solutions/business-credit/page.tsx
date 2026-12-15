@@ -5,10 +5,10 @@ export const metadata = {
 
 export default function BusinessCreditPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Business Credit Building</h1>
       <p className="text-muted">
-        Build and optimize business credit systematically with Capital Architect's Verdic methodology.
+        Build and optimize business credit systematically with Capital Architect&apos;s Verdic methodology.
       </p>
       
       <h2>Our Approach</h2>

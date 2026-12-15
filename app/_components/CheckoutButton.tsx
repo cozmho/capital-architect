@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -67,11 +68,23 @@ function getServerSearchSnapshot(): string {
   return "";
 }
 
-export function readStoredVerdicResult(): StoredVerdicData | null {
+function getStoredVerdicSnapshot(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = sessionStorage.getItem("verdicResult");
-    if (!raw) return null;
+    return sessionStorage.getItem("verdicResult");
+  } catch {
+    return null;
+  }
+}
+
+function getServerVerdicSnapshot(): string | null {
+  return null;
+}
+
+export function readStoredVerdicResult(): StoredVerdicData | null {
+  const raw = getStoredVerdicSnapshot();
+  if (!raw) return null;
+  try {
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object"
       ? (parsed as StoredVerdicData)
@@ -79,6 +92,26 @@ export function readStoredVerdicResult(): StoredVerdicData | null {
   } catch {
     return null;
   }
+}
+
+export function useStoredVerdicResult(): StoredVerdicData | null {
+  const raw = useSyncExternalStore(
+    EMPTY_SUBSCRIBE,
+    getStoredVerdicSnapshot,
+    getServerVerdicSnapshot
+  );
+
+  return useMemo(() => {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object"
+        ? (parsed as StoredVerdicData)
+        : null;
+    } catch {
+      return null;
+    }
+  }, [raw]);
 }
 
 function createIdempotencyKey(): string {

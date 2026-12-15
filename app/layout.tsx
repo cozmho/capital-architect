@@ -1,7 +1,6 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import { hasValidClerkPublishableKey } from "@/lib/clerk-utils";
-import { Analytics } from "@vercel/analytics/next";
 import { syncUser } from "@/app/actions/user";
 import Nav from "./components/Nav";
 import Footer from "./components/Footer";
@@ -69,13 +68,13 @@ export default async function RootLayout({
       }}
     >
       <ClerkSync />
-      <Nav />
+      <Nav clerkEnabled={true} />
       {children}
       <Footer />
     </ClerkProvider>
   ) : (
     <>
-      <Nav />
+      <Nav clerkEnabled={false} />
       {children}
       <Footer />
     </>

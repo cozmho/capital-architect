@@ -34,14 +34,15 @@ const containerVariants = {
 
 // Card reveal variants
 const cardVariants = {
-  hidden: { opacity: 0, y: 60, scale: 0.9 },
+  hidden: { opacity: 0, y: 36, scale: 0.96 },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
     transition: {
+      type: "spring" as const,
       damping: 22,
-      stiffness: 100,
+      stiffness: 120,
     },
   },
   hover: {
@@ -49,6 +50,7 @@ const cardVariants = {
     scale: 1.03,
     boxShadow: "0 30px 60px rgba(200, 168, 75, 0.12)",
     transition: {
+      type: "spring" as const,
       damping: 18,
       stiffness: 350,
     },
@@ -56,10 +58,10 @@ const cardVariants = {
 };
 
 export default function ResultsSection() {
-  const { inView } = useInView({ triggerOnce: true, threshold: 0.15 });
+  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.05 });
 
   return (
-    <section className="results" id="results">
+    <section className="results" id="results" ref={ref}>
       <div className="section-header-container">
         <motion.div
           className="section-eyebrow"
@@ -92,17 +94,16 @@ export default function ResultsSection() {
             className="result-card"
             variants={cardVariants}
             whileHover="hover"
-            style={{ transitionDelay: `${index * 0.1}s` }}
           >
             <motion.div
               className="result-amount"
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={inView ? { scale: 1, opacity: 1 } : { scale: 0.5, opacity: 0 }}
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={inView ? { scale: 1, opacity: 1 } : { scale: 0.85, opacity: 0 }}
               transition={{
+                type: "spring" as const,
                 damping: 18,
                 stiffness: 200,
-                delay: index * 0.1 + 0.2,
-                duration: 0.8,
+                delay: index * 0.1 + 0.15,
               }}
             >
               {result.amount}

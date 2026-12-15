@@ -50,6 +50,8 @@ export default function Tier1Dashboard() {
     if (id) {
       setSelectedProspect(id);
       loadSequencing(id);
+    } else {
+      setLoading(false);
     }
   }, []);
 

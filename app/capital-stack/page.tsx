@@ -17,7 +17,7 @@ export default function CapitalStackDashboard() {
   const sequencing = generateSequencing(creditScore, inquiryCount);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 text-slate-900 p-6">
       <div className="max-w-6xl mx-auto">
         <h1 className="text-2xl font-bold mb-6">Capital Stack Dashboard</h1>
         
@@ -47,7 +47,7 @@ export default function CapitalStackDashboard() {
               <label className="text-sm text-slate-600">Current Tier</label>
               <select
                 value={tier}
-                onChange={e => setTier(e.target.value as any)}
+                onChange={e => setTier(e.target.value as 'A' | 'B' | 'C')}
                 className="border rounded px-2 py-1"
               >
                 <option value="A">A (720+)</option>

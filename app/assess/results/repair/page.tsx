@@ -1,12 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
-import CheckoutButton, {
-  readStoredVerdicResult,
-  type StoredVerdicData,
-} from "@/app/_components/CheckoutButton";
+import CheckoutButton, { useStoredVerdicResult } from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -17,7 +13,7 @@ const repairKitUrl =
   `mailto:${contactEmail}?subject=Capital%20Architect%20Repair%20Kit`;
 
 export default function RepairPage() {
-  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
+  const data = useStoredVerdicResult();
 
   const firstName = data?.fullName?.split(" ")[0];
 
@@ -41,7 +37,7 @@ export default function RepairPage() {
 
         <AiScorecardPanel />
 
-        {!data?.score && (
+        {data?.score == null && (
           <div className="mb-8 flex justify-center">
             <div className="rounded-full bg-red-500/20 p-6">
               <AlertCircle className="h-16 w-16 text-red-400" />

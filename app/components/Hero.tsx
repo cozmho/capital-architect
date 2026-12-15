@@ -41,6 +41,7 @@ export default function Hero() {
       opacity: 1,
       y: 0,
       transition: {
+        type: "spring" as const,
         damping: 25,
         stiffness: 120,
       },
@@ -108,7 +109,8 @@ export default function Hero() {
         >
           <motion.span variants={wordVariants}>Business funding</motion.span>
           <br />
-          <motion.span variants={wordVariants} className="gold-emphasis">your</motion.span>
+          <motion.span variants={wordVariants}>that fits </motion.span>
+          <motion.span variants={wordVariants} className="gold-emphasis">your</motion.span>{" "}
           <motion.span variants={wordVariants}>reality.</motion.span>
         </motion.h1>
 

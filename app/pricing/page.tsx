@@ -5,7 +5,7 @@ export const metadata = {
 
 export default function PricingPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>Transparent Pricing</h1>
       <p className="text-muted">
         No hidden fees, no upsells. Just clear pricing for professional business fundability.

@@ -1,11 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
-import CheckoutButton, {
-  readStoredVerdicResult,
-  type StoredVerdicData,
-} from "@/app/_components/CheckoutButton";
+import CheckoutButton, { useStoredVerdicResult } from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -16,7 +12,7 @@ const roadmapUrl =
   `mailto:${contactEmail}?subject=Capital%20Architect%20Funding%20Roadmap`;
 
 export default function PrelaunchPage() {
-  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
+  const data = useStoredVerdicResult();
 
   const firstName = data?.fullName?.split(" ")[0] || "there";
 

@@ -2,12 +2,13 @@
 import { motion } from "framer-motion";
 import { useInView } from "react-intersection-observer";
 import { useState, useRef } from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export default function Services() {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.15 });
+  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.05 });
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   const services = [
@@ -54,15 +55,15 @@ export default function Services() {
 
   // Card variants for entrance animation
   const cardVariants = {
-    hidden: { opacity: 0, y: 40, scale: 0.95 },
+    hidden: { opacity: 0, y: 32, scale: 0.97 },
     visible: {
       opacity: 1,
       y: 0,
       scale: 1,
       transition: {
+        type: "spring" as const,
         damping: 25,
         stiffness: 120,
-        duration: 0.6,
       },
     },
   };
@@ -121,13 +122,13 @@ export default function Services() {
               }}
               whileHover={{
                 y: -8,
-                transition: { damping: 20, stiffness: 300 }
+                transition: { type: "spring" as const, damping: 20, stiffness: 300 }
               }}
             >
               <div className="card-badge">{service.badge}</div>
               <h3 className="card-title">{service.title}</h3>
               <p className="card-description">{service.description}</p>
-              <a
+              <Link
                 href={service.href}
                 className={cn(
                   "card-link",
@@ -139,7 +140,7 @@ export default function Services() {
                 <motion.span
                   className="link-arrow-wrapper"
                   animate={isHovered ? { x: 4 } : { x: 0 }}
-                  transition={{ damping: 20, stiffness: 300 }}
+                  transition={{ type: "spring" as const, damping: 20, stiffness: 300 }}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -153,7 +154,7 @@ export default function Services() {
                     <path d="M5 12h14M12 5l7 7-7 7" />
                   </svg>
                 </motion.span>
-              </a>
+              </Link>
             </motion.div>
           );
         })}

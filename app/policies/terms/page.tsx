@@ -20,7 +20,7 @@ export default function TermsPage() {
         <section aria-labelledby="accept-heading">
           <h2 id="accept-heading">Acceptance of Terms</h2>
           <p>
-            By accessing and using Capital Architect's website and services, you accept and
+            By accessing and using Capital Architect&apos;s website and services, you accept and
             agree to be bound by the terms and provisions of this agreement. If you do
             not agree to all the terms and provisions, you may not access or use the
             services.

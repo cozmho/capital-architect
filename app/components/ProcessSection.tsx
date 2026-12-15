@@ -1,5 +1,5 @@
 "use client";
-import { motion, easeInOut } from "framer-motion";
+import { motion } from "framer-motion";
 import { useInView } from "react-intersection-observer";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ const steps = [
     number: "1",
     title: "Assess Your Fundability",
     description:
-      "Complete the three-step assessment. Verdic™ scores your credit profile exactly as a lender would — Metro 2 errors, inquiry count, entity structure. You&apos;ll know your tier in minutes.",
+      "Complete the three-step assessment. Verdic™ scores your credit profile exactly as a lender would — Metro 2 errors, inquiry count, entity structure. You'll know your tier in minutes.",
   },
   {
     number: "2",
@@ -26,7 +26,7 @@ const steps = [
 ];
 
 export default function ProcessSection() {
-  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.15 });
+  const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.05 });
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Container variants
@@ -34,13 +34,13 @@ export default function ProcessSection() {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
-      transition: { staggerChildren: 0.2, delayChildren: 0.15 },
+      transition: { staggerChildren: 0.2, delayChildren: 0.1 },
     },
   };
 
   // Step variants
   const stepVariants = {
-    hidden: { opacity: 0, y: 60, scale: 0.9 },
+    hidden: { opacity: 0, y: 36, scale: 0.96 },
     visible: {
       opacity: 1,
       y: 0,
@@ -48,23 +48,13 @@ export default function ProcessSection() {
       transition: {
         type: "spring" as const,
         damping: 25,
-        stiffness: 100,
+        stiffness: 120,
       },
     },
     hover: {
       y: -6,
       scale: 1.02,
       transition: { type: "spring" as const, damping: 18, stiffness: 300 },
-    },
-  };
-
-  // Connector line animation
-  const lineVariants = {
-    hidden: { pathLength: 0, opacity: 0 },
-    visible: {
-      pathLength: 1,
-      opacity: 1,
-      transition: { duration: 1.2, ease: easeInOut, delay: 0.4 },
     },
   };
 
@@ -91,24 +81,6 @@ export default function ProcessSection() {
       </div>
 
       <div ref={containerRef}>
-        {/* Progress line */}
-        <svg className="process-line-svg" aria-hidden="true">
-          <motion.line
-            x1="16%"
-            y1="50%"
-            x2="84%"
-            y2="50%"
-            stroke="var(--gold)"
-            strokeWidth="2"
-            strokeDasharray="1000"
-            strokeDashoffset="1000"
-            variants={lineVariants}
-            initial="hidden"
-            animate={inView ? "visible" : "hidden"}
-            style={{ opacity: 0.25 }}
-          />
-        </svg>
-
         <motion.div
           className="process-steps"
           ref={ref}
@@ -122,32 +94,22 @@ export default function ProcessSection() {
               className={cn("step", inView && "visible")}
               variants={stepVariants}
               whileHover="hover"
-              style={{ transitionDelay: `${index * 0.12}s` }}
             >
               <motion.div
                 className="step-number"
-                initial={{ scale: 0 }}
-                animate={inView ? { scale: 1 } : { scale: 0 }}
+                initial={{ scale: 0.85 }}
+                animate={inView ? { scale: 1 } : { scale: 0.85 }}
                 transition={{
                   type: "spring" as const,
                   damping: 20,
                   stiffness: 200,
-                  delay: index * 0.15 + 0.2,
+                  delay: index * 0.12 + 0.1,
                 }}
               >
                 {step.number}
               </motion.div>
               <h3>{step.title}</h3>
               <p>{step.description}</p>
-              {index < steps.length - 1 && (
-                <motion.div
-                  className="step-connector"
-                  initial={{ scaleX: 0 }}
-                  animate={inView ? { scaleX: 1 } : { scaleX: 0 }}
-                  transition={{ delay: 0.6 + index * 0.2, duration: 0.5, ease: easeInOut }}
-                  style={{ transformOrigin: "left center" }}
-                />
-              )}
             </motion.div>
           ))}
         </motion.div>

@@ -112,7 +112,7 @@ export default function ProspectsDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 p-6">
+      <div className="min-h-screen bg-slate-50 text-slate-900 p-6">
         <h1 className="text-2xl font-bold mb-4">Prospects Dashboard</h1>
         <div className="text-center py-12">Loading...</div>
       </div>
@@ -122,7 +122,7 @@ export default function ProspectsDashboard() {
   const filteredProspects = filterProspects(prospects);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 text-slate-900 p-6">
       <div className="max-w-6xl mx-auto">
         <h1 className="text-2xl font-bold mb-4">Prospects Dashboard</h1>
         

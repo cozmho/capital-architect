@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import {
   calculateVerdicScore,
   runAiVerdicAudit,
+} from "@/app/actions/verdic";
+import type {
   BusinessFormData,
   PreBusinessFormData,
-} from "@/app/actions/verdic";
+} from "@/lib/scoring-logic";
 
 type PathType = "business" | "pre-business" | null;
 
@@ -268,8 +270,9 @@ export default function AssessPage() {
           value={value || ""}
           onChange={(e) => update(field, e.target.value)}
           className={errors[field] ? "field-error" : ""}
+          aria-invalid={Boolean(errors[field])}
         />
-        {errors[field] && <p className="intake-error">{errors[field]}</p>}
+        {errors[field] && <p className="intake-error" role="alert">{errors[field]}</p>}
       </div>
     );
   };
@@ -297,7 +300,7 @@ export default function AssessPage() {
           maxLength={280}
           rows={3}
         />
-        {errors[field] && <p className="intake-error">{errors[field]}</p>}
+        {errors[field] && <p className="intake-error" role="alert">{errors[field]}</p>}
       </div>
     );
   };
@@ -318,13 +321,14 @@ export default function AssessPage() {
           value={value || ""}
           onChange={(e) => update(field, e.target.value)}
           className={errors[field] ? "field-error" : ""}
+          aria-invalid={Boolean(errors[field])}
         >
           <option value="">Select...</option>
           {options.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
-        {errors[field] && <p className="intake-error">{errors[field]}</p>}
+        {errors[field] && <p className="intake-error" role="alert">{errors[field]}</p>}
       </div>
     );
   };
@@ -348,7 +352,7 @@ export default function AssessPage() {
             </label>
           ))}
         </div>
-        {errors[field] && <p className="intake-error">{errors[field]}</p>}
+        {errors[field] && <p className="intake-error" role="alert">{errors[field]}</p>}
       </div>
     );
   };
@@ -504,7 +508,7 @@ export default function AssessPage() {
               })}
             </div>
             <div className="progress-bar">
-              <div className="progress-fill" style={{ width: `${((step - 1) / (totalSteps - 1)) * 100}%` }} />
+              <div className="progress-fill" style={{ width: `${(step / totalSteps) * 100}%` }} />
             </div>
           </div>
 

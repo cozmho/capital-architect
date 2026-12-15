@@ -5,7 +5,7 @@ export const metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="max-w-3xl mx-auto py-12 px-4">
+    <div className="content-page max-w-3xl mx-auto py-12 px-4">
       <h1>About Capital Architect</h1>
       <p className="text-muted">
         Capital Architect builds institutional-grade funding infrastructure for business owners who are 
