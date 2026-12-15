@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { TrendingUp } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import CheckoutButton, {
+  readStoredVerdicResult,
+  type StoredVerdicData,
+} from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -14,20 +17,8 @@ const prepCheckoutUrl =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_URL ||
   `mailto:${contactEmail}?subject=Capital%20Architect%20Funding%20Readiness%20Intensive`;
 
-interface VerdicData {
-  score: number;
-  tier: string;
-  fullName: string;
-  leadId?: string;
-  email?: string;
-}
-
 export default function PrepPage() {
-  const [data] = useState<VerdicData | null>(() => {
-    if (typeof window === "undefined") return null;
-    const stored = sessionStorage.getItem("verdicResult");
-    return stored ? JSON.parse(stored) : null;
-  });
+  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
 
   const firstName = data?.fullName?.split(" ")[0];
 
@@ -76,13 +67,18 @@ export default function PrepPage() {
         </div>
 
         <div className="mt-12 space-y-4">
-          <Link
-            href={prepCheckoutUrl}
-            target="_blank"
-            className="inline-block w-full rounded-lg bg-yellow-500 px-8 py-5 text-lg font-semibold text-[#060A14] transition hover:bg-yellow-400"
-          >
-            Start Your Funding Readiness Intensive — $1,500
-          </Link>
+          <CheckoutButton
+            productType="intensive"
+            defaultTier="B"
+            defaultPath="business"
+            leadId={data?.leadId}
+            email={data?.email}
+            tier={data?.tier}
+            path={data?.path}
+            fallbackUrl={prepCheckoutUrl}
+            label="Start Your Funding Readiness Intensive — $1,500"
+            className="inline-block w-full cursor-pointer rounded-lg bg-yellow-500 px-8 py-5 text-lg font-semibold text-[#060A14] transition hover:bg-yellow-400"
+          />
           <p className="text-sm text-zinc-500">
             14-day program • Entity + Credit + Documentation • Tier A target
           </p>

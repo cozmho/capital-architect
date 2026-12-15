@@ -84,6 +84,7 @@ export default function AssessPage() {
   const [preForm, setPreForm] = useState(INITIAL_PREBIZ);
   const [errors, setErrors] = useState<FieldError>({});
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const totalSteps = path === "business" ? 4 : 3;
 
@@ -110,7 +111,7 @@ export default function AssessPage() {
       if (step === 1) {
         if (!bizForm.fullName.trim()) errs.fullName = "Name is required.";
         if (!bizForm.email.trim()) errs.email = "Email is required.";
-        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bizForm.email)) errs.email = "Enter a valid email.";
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bizForm.email.trim())) errs.email = "Enter a valid email.";
         if (!bizForm.businessName.trim()) errs.businessName = "Business name is required.";
         if (!bizForm.businessType) errs.businessType = "Select your business type.";
         if (!bizForm.revenueRange) errs.revenueRange = "Select your revenue range.";
@@ -144,7 +145,7 @@ export default function AssessPage() {
       if (step === 1) {
         if (!preForm.fullName.trim()) errs.fullName = "Name is required.";
         if (!preForm.email.trim()) errs.email = "Email is required.";
-        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(preForm.email)) errs.email = "Enter a valid email.";
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(preForm.email.trim())) errs.email = "Enter a valid email.";
         if (!preForm.buildingToward) errs.buildingToward = "Select an option.";
       } else if (step === 2) {
         if (!preForm.creditScoreRange) errs.creditScoreRange = "Select your credit score range.";
@@ -201,6 +202,7 @@ export default function AssessPage() {
     e.preventDefault();
     if (!validateStep()) return;
     setSubmitting(true);
+    setSubmitError(null);
 
     try {
       const formData =
@@ -221,9 +223,9 @@ export default function AssessPage() {
           hasMetro2Errors: result.hasMetro2Errors,
           path: result.path,
           leadId: result.leadId,
-          fullName: path === "business" ? bizForm.fullName : preForm.fullName,
-          email: path === "business" ? bizForm.email : preForm.email,
-          businessName: path === "business" ? bizForm.businessName : "",
+          fullName: (path === "business" ? bizForm.fullName : preForm.fullName).trim(),
+          email: (path === "business" ? bizForm.email : preForm.email).trim().toLowerCase(),
+          businessName: path === "business" ? bizForm.businessName.trim() : "",
           aiScorecard: aiAudit.ok ? aiAudit.scorecard : null,
         })
       );
@@ -231,6 +233,11 @@ export default function AssessPage() {
       router.push(`/assess/results/${result.route}`);
     } catch (error) {
       console.error("Verdic scoring failed:", error);
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Unable to complete your assessment right now. Please try again."
+      );
       setSubmitting(false);
     }
   };
@@ -723,6 +730,11 @@ export default function AssessPage() {
               )}
 
               {/* Navigation buttons */}
+              {submitError && (
+                <p className="intake-error" role="alert" style={{ marginTop: 12 }}>
+                  {submitError}
+                </p>
+              )}
               {step >= 1 && (
                 <div className="intake-actions">
                   <button type="button" className="btn-ghost" onClick={handleBack} aria-label="Go back to the previous step">

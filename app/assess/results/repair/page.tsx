@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import CheckoutButton, {
+  readStoredVerdicResult,
+  type StoredVerdicData,
+} from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -13,20 +16,8 @@ const repairKitUrl =
   process.env.NEXT_PUBLIC_REPAIR_KIT_URL ||
   `mailto:${contactEmail}?subject=Capital%20Architect%20Repair%20Kit`;
 
-interface VerdicData {
-  score: number;
-  tier: string;
-  fullName: string;
-  leadId?: string;
-  email?: string;
-}
-
 export default function RepairPage() {
-  const [data] = useState<VerdicData | null>(() => {
-    if (typeof window === "undefined") return null;
-    const stored = sessionStorage.getItem("verdicResult");
-    return stored ? JSON.parse(stored) : null;
-  });
+  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
 
   const firstName = data?.fullName?.split(" ")[0];
 
@@ -73,13 +64,18 @@ export default function RepairPage() {
         </div>
 
         <div className="mt-12 space-y-4">
-          <Link
-            href={repairKitUrl}
-            target="_blank"
-            className="inline-block w-full rounded-lg bg-red-500 px-8 py-5 text-lg font-semibold text-white transition hover:bg-red-600"
-          >
-            Get the DIY Credit Repair Guide
-          </Link>
+          <CheckoutButton
+            productType="repair_kit"
+            defaultTier="C"
+            defaultPath="business"
+            leadId={data?.leadId}
+            email={data?.email}
+            tier={data?.tier}
+            path={data?.path}
+            fallbackUrl={repairKitUrl}
+            label="Get the DIY Credit Repair Guide"
+            className="inline-block w-full cursor-pointer rounded-lg bg-red-500 px-8 py-5 text-lg font-semibold text-white transition hover:bg-red-600"
+          />
           <p className="text-sm text-zinc-500">
             $47 • Step-by-step disputation process • Letter templates included
           </p>

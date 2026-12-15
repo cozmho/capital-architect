@@ -1,23 +1,66 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { VerdicScorecard } from "../../src/lib/verdic/orchestrator";
 
-export default function AiScorecardPanel() {
-  const [scorecard, setScorecard] = useState<VerdicScorecard | null>(null);
+const EMPTY_SUBSCRIBE = () => () => {};
 
-  useEffect(() => {
+function getVerdicStorageSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return sessionStorage.getItem("verdicResult");
+  } catch {
+    return null;
+  }
+}
+
+function getServerSnapshot(): string | null {
+  return null;
+}
+
+function getTierBadgeClasses(tier: VerdicScorecard["tier"]): string {
+  if (tier === "FUNDABLE") {
+    return "border-emerald-700/60 bg-emerald-950/60 text-emerald-300";
+  }
+  if (tier === "CONDITIONAL") {
+    return "border-amber-700/60 bg-amber-950/60 text-amber-300";
+  }
+  return "border-red-700/60 bg-red-950/60 text-red-300";
+}
+
+export default function AiScorecardPanel() {
+  const rawStorage = useSyncExternalStore(
+    EMPTY_SUBSCRIBE,
+    getVerdicStorageSnapshot,
+    getServerSnapshot
+  );
+
+  const scorecard = useMemo<VerdicScorecard | null>(() => {
+    if (!rawStorage) return null;
     try {
-      const raw = sessionStorage.getItem("verdicResult");
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed?.aiScorecard) {
-        setScorecard(parsed.aiScorecard as VerdicScorecard);
-      }
+      const parsed = JSON.parse(rawStorage);
+      const ai = parsed?.aiScorecard;
+      if (!ai || typeof ai !== "object") return null;
+      return {
+        businessName:
+          typeof ai.businessName === "string" ? ai.businessName : "Applicant",
+        overallScore:
+          typeof ai.overallScore === "number" && Number.isFinite(ai.overallScore)
+            ? ai.overallScore
+            : 0,
+        tier:
+          ai.tier === "FUNDABLE" ||
+          ai.tier === "CONDITIONAL" ||
+          ai.tier === "NOT_READY"
+            ? ai.tier
+            : "NOT_READY",
+        specialists: Array.isArray(ai.specialists) ? ai.specialists : [],
+        actionPlan: Array.isArray(ai.actionPlan) ? ai.actionPlan : [],
+      };
     } catch {
-      // Fail silently if sessionStorage is unavailable or malformed
+      return null;
     }
-  }, []);
+  }, [rawStorage]);
 
   if (!scorecard) return null;
 
@@ -32,43 +75,54 @@ export default function AiScorecardPanel() {
             {scorecard.businessName}
           </h3>
         </div>
-        <span className="rounded-full border border-emerald-700/60 bg-emerald-950/60 px-4 py-1.5 text-sm font-semibold text-emerald-300">
+        <span
+          className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${getTierBadgeClasses(scorecard.tier)}`}
+        >
           {scorecard.tier} · {scorecard.overallScore}/100
         </span>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {scorecard.specialists.map((spec) => (
-          <div
-            key={spec.specialist}
-            className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-2"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-neutral-400">
-                {spec.specialist.replace(/_/g, " ")}
-              </span>
-              <span className="text-lg font-bold text-white">
-                {spec.score}/100
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-neutral-300">
-              {spec.summary}
-            </p>
-            {spec.flags.length > 0 && (
-              <ul className="pt-2 space-y-1">
-                {spec.flags.map((flag, i) => (
-                  <li
-                    key={i}
-                    className="text-[11px] text-amber-300/90 before:content-['•_']"
-                  >
-                    {flag}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ))}
-      </div>
+      {scorecard.specialists.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-3">
+          {scorecard.specialists.map((spec, idx) => {
+            const flags = Array.isArray(spec.flags) ? spec.flags : [];
+            const name =
+              typeof spec.specialist === "string"
+                ? spec.specialist.replace(/_/g, " ")
+                : `Specialist ${idx + 1}`;
+            return (
+              <div
+                key={`${name}-${idx}`}
+                className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-neutral-400">
+                    {name}
+                  </span>
+                  <span className="text-lg font-bold text-white">
+                    {spec.score ?? 0}/100
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-neutral-300">
+                  {spec.summary}
+                </p>
+                {flags.length > 0 && (
+                  <ul className="pt-2 space-y-1">
+                    {flags.map((flag, i) => (
+                      <li
+                        key={i}
+                        className="text-[11px] text-amber-300/90 before:content-['•_']"
+                      >
+                        {flag}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {scorecard.actionPlan.length > 0 && (
         <div className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-4">

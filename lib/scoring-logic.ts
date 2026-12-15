@@ -24,22 +24,22 @@ export function calculateFundabilityScoreSync(input: ScoringInput): number {
   let score = 100;
 
   // 1. Credit Quality (FICO) - High Impact
-  if (input.ficoScore) {
+  if (typeof input.ficoScore === "number" && Number.isFinite(input.ficoScore) && input.ficoScore > 0) {
     const fico = Math.max(300, Math.min(850, input.ficoScore));
     if (fico >= 740) score += 5;
-    else if (fico < 700) score -= 10;
-    else if (fico < 640) score -= 20;
     else if (fico < 580) score -= 40;
+    else if (fico < 640) score -= 20;
+    else if (fico < 700) score -= 10;
   }
 
   // 2. Metro 2 Compliance Errors - Critical Impact
-  if (input.metro2ErrorCount) {
-    const errors = Math.max(0, input.metro2ErrorCount);
+  if (typeof input.metro2ErrorCount === "number" && Number.isFinite(input.metro2ErrorCount) && input.metro2ErrorCount > 0) {
+    const errors = Math.max(0, Math.floor(input.metro2ErrorCount));
     score -= errors * 10;
   }
 
   // 3. Underwriting (Inquiries) - Medium Impact
-  if (input.recentInquiries !== null && input.recentInquiries !== undefined) {
+  if (typeof input.recentInquiries === "number" && Number.isFinite(input.recentInquiries)) {
     const inquiries = Math.max(0, input.recentInquiries);
     if (inquiries >= 5) score -= 20;
     else if (inquiries >= 3) score -= 10;
@@ -47,13 +47,13 @@ export function calculateFundabilityScoreSync(input: ScoringInput): number {
   }
 
   // 4. Revenue & Stability - Positive Impact
-  if (input.monthlyRevenue) {
+  if (typeof input.monthlyRevenue === "number" && Number.isFinite(input.monthlyRevenue) && input.monthlyRevenue > 0) {
     const revenue = Math.max(0, input.monthlyRevenue);
     if (revenue >= 50000) score += 10;
     else if (revenue >= 10000) score += 5;
   }
 
-  if (input.timeInBusiness) {
+  if (typeof input.timeInBusiness === "number" && Number.isFinite(input.timeInBusiness) && input.timeInBusiness > 0) {
     const months = Math.max(0, input.timeInBusiness);
     if (months >= 24) score += 10;
     else if (months >= 12) score += 5;
@@ -62,7 +62,14 @@ export function calculateFundabilityScoreSync(input: ScoringInput): number {
   // 5. Entity Structure
   if (input.entityType === "LLC" || input.entityType === "Corporation") score += 5;
   else if (input.entityType === "Private Trust") score += 10;
-  else if (!input.entityType || input.entityType === "Sole Prop" || input.entityType === "No Entity") score -= 10;
+  else if (
+    !input.entityType ||
+    input.entityType === "Sole Prop" ||
+    input.entityType === "Sole Proprietor" ||
+    input.entityType === "No Entity"
+  ) {
+    score -= 10;
+  }
 
   return Math.max(0, Math.min(100, score));
 }
@@ -140,6 +147,222 @@ export interface VerdicResult {
   complianceItems?: { id: string; label: string; status: "pass" | "fail" | "pending"; description: string }[];
 }
 
+export const VERDIC_ALLOWED_VALUES = {
+  creditScoreRange: new Set(["750+", "700-749", "650-699", "600-649", "below-600", "not-sure"]),
+  hasMetro2Errors: new Set(["yes", "no", "not-sure"]),
+  hardInquiries: new Set(["0", "1-2", "3-5", "6-10", "10+"]),
+  yesNo: new Set(["yes", "no"]),
+  oldestAccountAge: new Set(["less-1", "1-3", "3-7", "7-10", "10+"]),
+  creditUtilization: new Set(["under-10", "10-30", "30-50", "50-75", "over-75", "not-sure"]),
+  businessType: new Set(["llc", "s-corp", "c-corp", "sole-proprietorship", "partnership", "not-formed"]),
+  revenueRange: new Set(["pre-revenue", "under-50k", "50k-150k", "150k-500k", "500k-1m", "1m+"]),
+  monthlyRevenue: new Set(["inconsistent", "under-5k", "5k-15k", "15k-50k", "50k+"]),
+  businessAge: new Set(["not-started", "less-than-1", "1-2", "3-5", "5+"]),
+  existingBusinessCredit: new Set(["multiple", "1-2", "none"]),
+  hasDUNS: new Set(["yes", "no", "not-sure"]),
+  addressType: new Set(["home", "commercial", "virtual-office", "po-box"]),
+  hasFiledBusinessTaxes: new Set(["yes", "no", "not-applicable"]),
+  preBusinessEIN: new Set(["yes", "no", "whats-that"]),
+} as const;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function asTrimmedString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export type VerdicValidationResult =
+  | { ok: true; data: IntakeFormData }
+  | { ok: false; errors: Record<string, string> };
+
+export function validateVerdicFormData(input: unknown): VerdicValidationResult {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, errors: { form: "Assessment payload must be an object." } };
+  }
+
+  const raw = input as Record<string, unknown>;
+  const path = raw.path;
+  if (path !== "business" && path !== "pre-business") {
+    return { ok: false, errors: { path: "Invalid assessment path." } };
+  }
+
+  const errors: Record<string, string> = {};
+  const fullName = asTrimmedString(raw.fullName);
+  const email = asTrimmedString(raw.email).toLowerCase();
+
+  if (!fullName) errors.fullName = "Full name is required.";
+  if (!email || !EMAIL_PATTERN.test(email)) errors.email = "A valid email address is required.";
+
+  const creditScoreRange = asTrimmedString(raw.creditScoreRange);
+  const hasMetro2Errors = asTrimmedString(raw.hasMetro2Errors);
+  const hardInquiries = asTrimmedString(raw.hardInquiries);
+  const hasCollections = asTrimmedString(raw.hasCollections);
+  const hasBankruptcy = asTrimmedString(raw.hasBankruptcy);
+  const isAuthorizedUser = asTrimmedString(raw.isAuthorizedUser);
+  const oldestAccountAge = asTrimmedString(raw.oldestAccountAge);
+  const creditUtilization = asTrimmedString(raw.creditUtilization);
+  const hasBusinessBank = asTrimmedString(raw.hasBusinessBank);
+
+  if (!VERDIC_ALLOWED_VALUES.creditScoreRange.has(creditScoreRange)) {
+    errors.creditScoreRange = "Invalid credit score range.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.hasMetro2Errors.has(hasMetro2Errors)) {
+    errors.hasMetro2Errors = "Invalid Metro 2 error selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.hardInquiries.has(hardInquiries)) {
+    errors.hardInquiries = "Invalid hard inquiries selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.yesNo.has(hasCollections)) {
+    errors.hasCollections = "Invalid collections selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.yesNo.has(hasBankruptcy)) {
+    errors.hasBankruptcy = "Invalid bankruptcy selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.yesNo.has(isAuthorizedUser)) {
+    errors.isAuthorizedUser = "Invalid authorized user selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.oldestAccountAge.has(oldestAccountAge)) {
+    errors.oldestAccountAge = "Invalid account age selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.creditUtilization.has(creditUtilization)) {
+    errors.creditUtilization = "Invalid credit utilization selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.yesNo.has(hasBusinessBank)) {
+    errors.hasBusinessBank = "Invalid business bank account selection.";
+  }
+
+  if (path === "business") {
+    const businessName = asTrimmedString(raw.businessName);
+    const businessType = asTrimmedString(raw.businessType);
+    const revenueRange = asTrimmedString(raw.revenueRange);
+    const monthlyRevenue = asTrimmedString(raw.monthlyRevenue);
+    const businessAge = asTrimmedString(raw.businessAge);
+    const hasEIN = asTrimmedString(raw.hasEIN);
+    const existingBusinessCredit = asTrimmedString(raw.existingBusinessCredit);
+    const deniedFunding = asTrimmedString(raw.deniedFunding);
+    const hasDUNS = asTrimmedString(raw.hasDUNS);
+    const addressType = asTrimmedString(raw.addressType);
+    const hasOpenBusinessLoans = asTrimmedString(raw.hasOpenBusinessLoans);
+    const hasFiledBusinessTaxes = asTrimmedString(raw.hasFiledBusinessTaxes);
+
+    if (!businessName) errors.businessName = "Business name is required.";
+    if (!VERDIC_ALLOWED_VALUES.businessType.has(businessType)) {
+      errors.businessType = "Invalid business entity type.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.revenueRange.has(revenueRange)) {
+      errors.revenueRange = "Invalid revenue range.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.monthlyRevenue.has(monthlyRevenue)) {
+      errors.monthlyRevenue = "Invalid monthly revenue selection.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.businessAge.has(businessAge)) {
+      errors.businessAge = "Invalid business age selection.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.yesNo.has(hasEIN)) {
+      errors.hasEIN = "Invalid EIN selection.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.existingBusinessCredit.has(existingBusinessCredit)) {
+      errors.existingBusinessCredit = "Invalid existing business credit selection.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.yesNo.has(deniedFunding)) {
+      errors.deniedFunding = "Invalid denied funding selection.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.hasDUNS.has(hasDUNS)) {
+      errors.hasDUNS = "Invalid D-U-N-S selection.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.addressType.has(addressType)) {
+      errors.addressType = "Invalid business address type.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.yesNo.has(hasOpenBusinessLoans)) {
+      errors.hasOpenBusinessLoans = "Invalid open business loans selection.";
+    }
+    if (!VERDIC_ALLOWED_VALUES.hasFiledBusinessTaxes.has(hasFiledBusinessTaxes)) {
+      errors.hasFiledBusinessTaxes = "Invalid business tax filing selection.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return { ok: false, errors };
+    }
+
+    return {
+      ok: true,
+      data: {
+        path: "business",
+        fullName,
+        email,
+        phone: asTrimmedString(raw.phone),
+        businessName,
+        businessType,
+        industry: asTrimmedString(raw.industry),
+        revenueRange,
+        monthlyRevenue,
+        businessGoal: asTrimmedString(raw.businessGoal),
+        referralSource: asTrimmedString(raw.referralSource),
+        creditScoreRange,
+        hasMetro2Errors,
+        hardInquiries,
+        hasCollections,
+        hasBankruptcy,
+        isAuthorizedUser,
+        oldestAccountAge,
+        creditUtilization,
+        businessAge,
+        hasBusinessBank,
+        hasEIN,
+        existingBusinessCredit,
+        deniedFunding,
+        hasDUNS,
+        addressType,
+        hasOpenBusinessLoans,
+        hasFiledBusinessTaxes,
+        capitalTarget: asTrimmedString(raw.capitalTarget),
+        fundingTimeline: asTrimmedString(raw.fundingTimeline),
+        biggestObstacle: asTrimmedString(raw.biggestObstacle),
+        workedWithCompanyBefore: asTrimmedString(raw.workedWithCompanyBefore),
+      },
+    };
+  }
+
+  const hasEIN = asTrimmedString(raw.hasEIN);
+  const hasBusinessName = asTrimmedString(raw.hasBusinessName);
+
+  if (!VERDIC_ALLOWED_VALUES.preBusinessEIN.has(hasEIN)) {
+    errors.hasEIN = "Invalid EIN selection.";
+  }
+  if (!VERDIC_ALLOWED_VALUES.yesNo.has(hasBusinessName)) {
+    errors.hasBusinessName = "Invalid business name selection.";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  return {
+    ok: true,
+    data: {
+      path: "pre-business",
+      fullName,
+      email,
+      phone: asTrimmedString(raw.phone),
+      buildingToward: asTrimmedString(raw.buildingToward),
+      referralSource: asTrimmedString(raw.referralSource),
+      creditScoreRange,
+      hasMetro2Errors,
+      hardInquiries,
+      hasCollections,
+      hasBankruptcy,
+      oldestAccountAge,
+      creditUtilization,
+      isAuthorizedUser,
+      hasEIN,
+      hasBusinessBank,
+      hasBusinessName,
+      capitalTarget: asTrimmedString(raw.capitalTarget),
+      biggestObstacle: asTrimmedString(raw.biggestObstacle),
+    },
+  };
+}
+
 export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
   let score = 100;
 
@@ -150,11 +373,12 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "600-649":   score -= 25; break;
     case "below-600": score -= 40; break;
     case "not-sure":  score -= 20; break;
+    default:          score -= 20; break;
   }
 
   const hasMetro2Errors = data.hasMetro2Errors === "yes";
   if (hasMetro2Errors) score -= 12;
-  else if (data.hasMetro2Errors === "not-sure") score -= 6;
+  else if (data.hasMetro2Errors !== "no") score -= 6;
 
   switch (data.hardInquiries) {
     case "0":    break;
@@ -162,6 +386,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "3-5":  score -= 10; break;
     case "6-10": score -= 18; break;
     case "10+":  score -= 25; break;
+    default:     score -= 10; break;
   }
 
   if (data.hasCollections === "yes") score -= 15;
@@ -174,6 +399,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "3-7":    break;
     case "1-3":    score -= 5; break;
     case "less-1": score -= 5; break;
+    default:       score -= 5; break;
   }
 
   switch (data.creditUtilization) {
@@ -183,6 +409,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "50-75":    score -= 8; break;
     case "over-75":  score -= 8; break;
     case "not-sure": score -= 3; break;
+    default:         score -= 3; break;
   }
 
   switch (data.businessType) {
@@ -192,6 +419,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "partnership":          score += 1; break;
     case "sole-proprietorship":  score -= 3; break;
     case "not-formed":           score -= 8; break;
+    default:                     score -= 8; break;
   }
 
   switch (data.businessAge) {
@@ -200,6 +428,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "1-2":         break;
     case "less-than-1": score -= 5;  break;
     case "not-started": score -= 10; break;
+    default:            score -= 5;  break;
   }
 
   switch (data.revenueRange) {
@@ -209,6 +438,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "50k-150k":   break;
     case "under-50k":  score -= 3;  break;
     case "pre-revenue": score -= 8; break;
+    default:           score -= 3;  break;
   }
 
   switch (data.monthlyRevenue) {
@@ -217,6 +447,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "5k-15k":        break;
     case "under-5k":      score -= 3; break;
     case "inconsistent":  score -= 5; break;
+    default:              score -= 3; break;
   }
 
   if (data.hasBusinessBank === "yes") score += 3;
@@ -234,10 +465,11 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "virtual-office": score += 1; break;
     case "home":          score -= 5; break;
     case "po-box":        score -= 3; break;
+    default:              score -= 3; break;
   }
 
   if (data.hasFiledBusinessTaxes === "yes") score += 6;
-  else if (data.hasFiledBusinessTaxes === "no") score -= 5;
+  else if (data.hasFiledBusinessTaxes !== "not-applicable") score -= 5;
 
   if (data.hasOpenBusinessLoans === "yes") score += 2;
 
@@ -245,6 +477,7 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     case "multiple": score += 5; break;
     case "1-2":      score += 2; break;
     case "none":     score -= 3; break;
+    default:         score -= 3; break;
   }
 
   if (data.deniedFunding === "yes") score -= 5;
@@ -262,7 +495,17 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
     { id: "bank", label: "Business Bank", status: data.hasBusinessBank === "yes" ? "pass" : "fail", description: "Dedicated commercial banking" },
     { id: "address", label: "Business Address", status: data.addressType === "commercial" || data.addressType === "virtual-office" ? "pass" : "fail", description: "Professional address requirement" },
     { id: "duns", label: "D-U-N-S Number", status: data.hasDUNS === "yes" ? "pass" : "fail", description: "Registration with D&B" },
-    { id: "taxes", label: "Business Taxes", status: data.hasFiledBusinessTaxes === "yes" ? "pass" : "fail", description: "Tax compliance standing" },
+    {
+      id: "taxes",
+      label: "Business Taxes",
+      status:
+        data.hasFiledBusinessTaxes === "yes"
+          ? "pass"
+          : data.hasFiledBusinessTaxes === "not-applicable"
+            ? "pending"
+            : "fail",
+      description: "Tax compliance standing",
+    },
   ];
 
   return { score, tier, route, hasMetro2Errors, path: "business", complianceItems };
@@ -280,11 +523,12 @@ export function scorePreBusinessPathSync(data: PreBusinessFormData): VerdicResul
     case "600-649":   score -= 25; break;
     case "below-600": score -= 40; break;
     case "not-sure":  score -= 20; break;
+    default:          score -= 20; break;
   }
 
   const hasMetro2Errors = data.hasMetro2Errors === "yes";
   if (hasMetro2Errors) score -= 12;
-  else if (data.hasMetro2Errors === "not-sure") score -= 6;
+  else if (data.hasMetro2Errors !== "no") score -= 6;
 
   switch (data.hardInquiries) {
     case "0":    break;
@@ -292,6 +536,7 @@ export function scorePreBusinessPathSync(data: PreBusinessFormData): VerdicResul
     case "3-5":  score -= 10; break;
     case "6-10": score -= 18; break;
     case "10+":  score -= 25; break;
+    default:     score -= 10; break;
   }
 
   if (data.hasCollections === "yes") score -= 15;
@@ -304,6 +549,7 @@ export function scorePreBusinessPathSync(data: PreBusinessFormData): VerdicResul
     case "3-7":    break;
     case "1-3":    score -= 5; break;
     case "less-1": score -= 5; break;
+    default:       score -= 5; break;
   }
 
   switch (data.creditUtilization) {
@@ -313,6 +559,7 @@ export function scorePreBusinessPathSync(data: PreBusinessFormData): VerdicResul
     case "50-75":    score -= 8; break;
     case "over-75":  score -= 8; break;
     case "not-sure": score -= 3; break;
+    default:         score -= 3; break;
   }
 
   if (data.hasEIN === "yes") score += 4;

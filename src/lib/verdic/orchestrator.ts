@@ -23,11 +23,64 @@ export interface VerdicScorecard {
   actionPlan: string[];
 }
 
-const FREELLMAPI_URL =
-  process.env.FREELLMAPI_BASE_URL ?? "http://127.0.0.1:31415/v1";
+const FREELLMAPI_URL = (
+  process.env.FREELLMAPI_BASE_URL ?? "http://127.0.0.1:31415/v1"
+).replace(/\/+$/, "");
 const FREELLMAPI_KEY = process.env.FREELLMAPI_API_KEY ?? "";
 const DEFAULT_MODEL =
   process.env.VERDIC_MODEL ?? "google/gemini-3-flash-preview";
+const FREELLMAPI_TIMEOUT_MS = 8000;
+
+function extractJsonPayload(raw: string): string {
+  const trimmed = raw.trim();
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenceMatch ? fenceMatch[1].trim() : trimmed;
+}
+
+function clampScore(value: unknown, fallback = 0): number {
+  if (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    typeof value === "boolean"
+  ) {
+    return fallback;
+  }
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(numeric)));
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function normalizeSpecialistResult(
+  raw: unknown,
+  fallbackName: string
+): SpecialistResult {
+  const obj =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return {
+    specialist:
+      typeof obj.specialist === "string" && obj.specialist.trim()
+        ? obj.specialist.trim()
+        : fallbackName,
+    score: clampScore(obj.score, 0),
+    flags: normalizeStringArray(obj.flags),
+    summary: typeof obj.summary === "string" ? obj.summary.trim() : "",
+  };
+}
+
+function resolveScorecardTier(overallScore: number): VerdicScorecard["tier"] {
+  if (overallScore >= 75) return "FUNDABLE";
+  if (overallScore >= 50) return "CONDITIONAL";
+  return "NOT_READY";
+}
 
 /**
  * Minimal OpenAI-compatible fetch wrapper for FreeLLMAPI.
@@ -43,6 +96,7 @@ async function callFreeLLMAPI<T>(
       "Content-Type": "application/json",
       Authorization: `Bearer ${FREELLMAPI_KEY}`,
     },
+    signal: AbortSignal.timeout(FREELLMAPI_TIMEOUT_MS),
     body: JSON.stringify({
       model: DEFAULT_MODEL,
       temperature: 0.1,
@@ -61,11 +115,15 @@ async function callFreeLLMAPI<T>(
 
   const data = await res.json();
   const content = data.choices?.[0]?.message?.content;
-  if (!content) {
+  if (typeof content !== "string" || !content.trim()) {
     throw new Error("FreeLLMAPI returned an empty response.");
   }
 
-  return JSON.parse(content) as T;
+  try {
+    return JSON.parse(extractJsonPayload(content)) as T;
+  } catch {
+    throw new Error("FreeLLMAPI returned invalid JSON.");
+  }
 }
 
 /**
@@ -87,7 +145,10 @@ async function mapWithConcurrency<T, R>(
     }
   }
 
-  const workerCount = Math.min(limit, items.length);
+  const workerCount =
+    items.length === 0
+      ? 0
+      : Math.max(1, Math.min(Math.floor(limit || 1), items.length));
   await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
   return results;
 }
@@ -126,10 +187,11 @@ export async function runVerdicAudit(
     SPECIALISTS,
     concurrency,
     async (spec) => {
-      return callFreeLLMAPI<SpecialistResult>(
+      const raw = await callFreeLLMAPI<unknown>(
         spec.prompt,
         `Audit this business profile:\n${leadPayload}`
       );
+      return normalizeSpecialistResult(raw, spec.name);
     }
   );
 
@@ -148,7 +210,7 @@ Return ONLY valid JSON matching:
   "actionPlan": ["step 1", "step 2"]
 }`;
 
-  const scorecard = await callFreeLLMAPI<VerdicScorecard>(
+  const rawScorecard = await callFreeLLMAPI<Record<string, unknown>>(
     coordinatorPrompt,
     `Lead:\n${leadPayload}\n\nSpecialist Audits:\n${JSON.stringify(
       specialistResults,
@@ -157,9 +219,23 @@ Return ONLY valid JSON matching:
     )}`
   );
 
+  const avgSpecialistScore =
+    specialistResults.length > 0
+      ? Math.round(
+          specialistResults.reduce((sum, s) => sum + s.score, 0) /
+            specialistResults.length
+        )
+      : 0;
+  const overallScore = clampScore(
+    rawScorecard?.overallScore,
+    avgSpecialistScore
+  );
+
   return {
-    ...scorecard,
     businessName: lead.businessName,
+    overallScore,
+    tier: resolveScorecardTier(overallScore),
     specialists: specialistResults,
+    actionPlan: normalizeStringArray(rawScorecard?.actionPlan),
   };
 }

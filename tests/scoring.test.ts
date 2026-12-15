@@ -1,17 +1,13 @@
-import { describe, it, expect, test } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   calculateFundabilityScore,
   calculateVerdicScore,
   scoreBusinessPath,
   scorePreBusinessPath,
+  validateVerdicFormData,
   assignTier,
-  type ScoringInput,
-  type BusinessFormData,
-  type PreBusinessFormData,
-  type IntakeFormData,
-  type VerdicResult,
-  type IntakePayload,
 } from '../lib/scoring-logic';
+import { runVerdicAudit } from '../src/lib/verdic/orchestrator';
 
 // ===========================================================================
 
@@ -26,14 +22,11 @@ describe('calculateFundabilityScore — Boundary Scores', () => {
   });
 
   // --- FICO transition thresholds ---
-  // Source bands (scoring.ts lines 31-37):
   //   >= 740 → +5
   //   700-739 → 0
-  //   640-699 → -10  (reached only when >= 700, i.e. 700-739 → 0, 640-699 → -10)
-  //   580-639 → -20  ← DEAD CODE (else-if: <700 catches 580-639 first)
-  //   < 580  → -40  ← DEAD CODE (else-if: <700 catches <580 first)
-  // Actual behavior with entityType: 'Partnership' (baseline 100, no clamp issues
-  // except where score would exceed 100 → clamped to 100):
+  //   640-699 → -10
+  //   580-639 → -20
+  //   < 580  → -40
 
   it('FICO 850 → +5, clamped to 100', () => {
     expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 850 })).toBe(100);
@@ -55,24 +48,36 @@ describe('calculateFundabilityScore — Boundary Scores', () => {
     expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 699 })).toBe(90);
   });
 
-  it('FICO 640 → -10 (dead-code: intended -20, actual -10 due to else-if order)', () => {
+  it('FICO 640 → -10 (640-699 band)', () => {
     expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 640 })).toBe(90);
   });
 
-  it('FICO 580 → -10 (dead-code: intended -40, actual -10 due to else-if order)', () => {
-    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 580 })).toBe(90);
+  it('FICO 639 → -20 (580-639 band)', () => {
+    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 639 })).toBe(80);
   });
 
-  it('FICO 300 → -10 (clamped to 300, then <700)', () => {
-    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 300 })).toBe(90);
+  it('FICO 580 → -20 (580-639 band)', () => {
+    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 580 })).toBe(80);
+  });
+
+  it('FICO 579 → -40 (< 580 band)', () => {
+    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 579 })).toBe(60);
+  });
+
+  it('FICO 300 → -40 (clamped to 300, then < 580)', () => {
+    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 300 })).toBe(60);
   });
 
   it('FICO 900 → +5, clamped to 100', () => {
     expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 900 })).toBe(100);
   });
 
-  it('FICO 200 → -10 (clamped to 300, then <700)', () => {
-    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 200 })).toBe(90);
+  it('FICO 200 → -40 (clamped to 300, then < 580)', () => {
+    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: 200 })).toBe(60);
+  });
+
+  it('FICO NaN → no adjustment', () => {
+    expect(calculateFundabilityScore({ entityType: 'Partnership', ficoScore: Number.NaN })).toBe(100);
   });
 
   // FICO undefined / null / 0 → no FICO adjustment (falsy check)
@@ -241,6 +246,10 @@ describe('calculateFundabilityScore — Boundary Scores', () => {
     expect(calculateFundabilityScore({ entityType: 'Sole Prop' })).toBe(90);
   });
 
+  it('entityType Sole Proprietor → -10', () => {
+    expect(calculateFundabilityScore({ entityType: 'Sole Proprietor' })).toBe(90);
+  });
+
   it('entityType No Entity → -10', () => {
     expect(calculateFundabilityScore({ entityType: 'No Entity' })).toBe(90);
   });
@@ -304,8 +313,8 @@ describe('calculateFundabilityScore — Boundary Scores', () => {
       recentInquiries: 10,
       entityType: 'Sole Prop',
     };
-    // 100 - 10 (FICO) - 50 (errors) - 20 (inquiries) - 10 (sole prop) = 10
-    expect(calculateFundabilityScore(input)).toBe(10);
+    // 100 - 40 (FICO < 580) - 50 (errors) - 20 (inquiries) - 10 (sole prop) = -20 → clamped to 0
+    expect(calculateFundabilityScore(input)).toBe(0);
   });
 });
 
@@ -857,7 +866,7 @@ describe('assignTier — Intake Route', () => {
     expect(assignTier({
       ficoBand: '720',
       utilizationBand: '0-30',
-      bankruptcy: null as any,
+      bankruptcy: null as unknown as string,
       recentLates: 'no',
     })).toBe('CHECK_MANUALLY');
   });
@@ -867,7 +876,7 @@ describe('assignTier — Intake Route', () => {
       ficoBand: '720',
       utilizationBand: '0-30',
       bankruptcy: 'no',
-      recentLates: null as any,
+      recentLates: null as unknown as string,
     })).toBe('CHECK_MANUALLY');
   });
 
@@ -900,10 +909,426 @@ describe('Cross-module integration: scoring + tier consistency', () => {
   });
 
   it('Fundability score 65-79 → Tier B band', async () => {
-    // A score in the 65-79 range
-    const input = { ficoScore: 699 }; // 100 - 10 = 90, too high
-    // Use metro2 errors to bring it down
-    const input2 = { ficoScore: 699, metro2ErrorCount: 3 }; // 100 - 10 - 30 = 60 → C
-    expect(calculateFundabilityScore(input2)).toBeLessThan(65);
+    const primeWithOneError = { entityType: 'Partnership', ficoScore: 699, metro2ErrorCount: 2 }; // 100 - 10 - 20 = 70 → B
+    expect(calculateFundabilityScore(primeWithOneError)).toBe(70);
+
+    const lowScore = { ficoScore: 699, metro2ErrorCount: 3 }; // 100 - 10 - 30 - 10 = 50 → C
+    expect(calculateFundabilityScore(lowScore)).toBeLessThan(65);
+  });
+});
+
+describe('Verdic input validation & conservative fallbacks', () => {
+  const validBusinessPayload = {
+    path: 'business' as const,
+    fullName: '  Jane Founder  ',
+    email: '  JANE@Company.COM ',
+    phone: '555-0100',
+    businessName: '  Acme Holdings LLC ',
+    businessType: 'llc',
+    industry: 'SaaS',
+    revenueRange: '150k-500k',
+    monthlyRevenue: '15k-50k',
+    businessGoal: 'working-capital',
+    referralSource: 'google',
+    creditScoreRange: '700-749',
+    hasMetro2Errors: 'no',
+    hardInquiries: '1-2',
+    hasCollections: 'no',
+    hasBankruptcy: 'no',
+    isAuthorizedUser: 'yes',
+    oldestAccountAge: '3-7',
+    creditUtilization: '10-30',
+    businessAge: '1-2',
+    hasBusinessBank: 'yes',
+    hasEIN: 'yes',
+    existingBusinessCredit: '1-2',
+    deniedFunding: 'no',
+    hasDUNS: 'yes',
+    addressType: 'commercial',
+    hasOpenBusinessLoans: 'no',
+    hasFiledBusinessTaxes: 'not-applicable',
+    capitalTarget: '75k-150k',
+    fundingTimeline: '30-60',
+    biggestObstacle: '',
+    workedWithCompanyBefore: 'no',
+  };
+
+  it('normalizes valid business intake payload and marks not-applicable taxes as pending', () => {
+    const validation = validateVerdicFormData(validBusinessPayload);
+    expect(validation.ok).toBe(true);
+    if (!validation.ok) return;
+
+    expect(validation.data.email).toBe('jane@company.com');
+    expect(validation.data.fullName).toBe('Jane Founder');
+    expect(validation.data.path === 'business' && validation.data.businessName).toBe('Acme Holdings LLC');
+
+    const result = calculateVerdicScore(validation.data);
+    const taxesItem = result.complianceItems?.find((i) => i.id === 'taxes');
+    expect(taxesItem?.status).toBe('pending');
+  });
+
+  it('rejects all-blank or tampered payloads before scoring', () => {
+    const blank = validateVerdicFormData({
+      path: 'business',
+      fullName: 'Test',
+      email: 'test@example.com',
+      businessName: 'Test Biz',
+    });
+    expect(blank.ok).toBe(false);
+
+    const badPath = validateVerdicFormData({ ...validBusinessPayload, path: 'admin' });
+    expect(badPath.ok).toBe(false);
+
+    const badEmail = validateVerdicFormData({ ...validBusinessPayload, email: 'not-an-email' });
+    expect(badEmail.ok).toBe(false);
+
+    const badEnum = validateVerdicFormData({ ...validBusinessPayload, creditScoreRange: '999+' });
+    expect(badEnum.ok).toBe(false);
+  });
+
+  it('applies conservative penalties if pure sync scorers receive empty strings directly', () => {
+    const allBlank = {
+      path: 'business' as const,
+      fullName: '',
+      email: '',
+      phone: '',
+      businessName: '',
+      businessType: '',
+      industry: '',
+      revenueRange: '',
+      monthlyRevenue: '',
+      businessGoal: '',
+      referralSource: '',
+      creditScoreRange: '',
+      hasMetro2Errors: '',
+      hardInquiries: '',
+      hasCollections: '',
+      hasBankruptcy: '',
+      isAuthorizedUser: '',
+      oldestAccountAge: '',
+      creditUtilization: '',
+      businessAge: '',
+      hasBusinessBank: '',
+      hasEIN: '',
+      existingBusinessCredit: '',
+      deniedFunding: '',
+      hasDUNS: '',
+      addressType: '',
+      hasOpenBusinessLoans: '',
+      hasFiledBusinessTaxes: '',
+      capitalTarget: '',
+      fundingTimeline: '',
+      biggestObstacle: '',
+      workedWithCompanyBefore: '',
+    };
+    const result = scoreBusinessPath(allBlank);
+    expect(result.score).toBeLessThan(65);
+    expect(result.tier).toBe('C');
+    expect(result.route).toBe('repair');
+
+    const blankPre = {
+      path: 'pre-business' as const,
+      fullName: '',
+      email: '',
+      phone: '',
+      buildingToward: '',
+      referralSource: '',
+      creditScoreRange: '',
+      hasMetro2Errors: '',
+      hardInquiries: '',
+      hasCollections: '',
+      hasBankruptcy: '',
+      oldestAccountAge: '',
+      creditUtilization: '',
+      isAuthorizedUser: '',
+      hasEIN: '',
+      hasBusinessBank: '',
+      hasBusinessName: '',
+      capitalTarget: '',
+      biggestObstacle: '',
+    };
+    const preResult = scorePreBusinessPath(blankPre);
+    expect(preResult.score).toBeLessThan(55);
+    expect(preResult.tier).toBe('C');
+    expect(preResult.route).toBe('prelaunch');
+  });
+});
+
+describe('Server action & AI orchestrator integration', () => {
+  interface StoredLead {
+    id: string;
+    path: string;
+    ownerName: string;
+    email: string;
+    phone: string | null;
+    businessName: string;
+    fundabilityScore: number;
+    tier: string;
+    hasMetro2Errors: boolean;
+    rawInput: unknown;
+    status: string;
+    source: string;
+    paymentStatus: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }
+
+  let storedLeads: StoredLead[];
+  let sendAssessmentEmailMock: ReturnType<typeof vi.fn>;
+  let sendAdminAlertMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.resetModules();
+    storedLeads = [];
+    sendAssessmentEmailMock = vi.fn().mockResolvedValue({ success: true });
+    sendAdminAlertMock = vi.fn().mockResolvedValue({ success: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  async function loadVerdicAction() {
+    let seq = 1;
+    vi.doMock('@/lib/scoring-logic', async () => await import('../lib/scoring-logic'));
+    vi.doMock('@/lib/prisma', () => ({
+      getPrismaClient: () => ({
+        lead: {
+          findFirst: async ({ where }: { where: Record<string, unknown> }) => {
+            const emailCond = where.email as { equals?: string } | undefined;
+            const targetEmail = emailCond?.equals?.toLowerCase();
+            return (
+              storedLeads
+                .filter((l) => {
+                  if (targetEmail && l.email.toLowerCase() !== targetEmail) return false;
+                  if (where.source && l.source !== where.source) return false;
+                  if ('paymentStatus' in where && l.paymentStatus !== where.paymentStatus) return false;
+                  return true;
+                })
+                .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null
+            );
+          },
+          update: async ({ where, data }: { where: { id: string }; data: Partial<StoredLead> }) => {
+            const lead = storedLeads.find((l) => l.id === where.id);
+            if (!lead) throw new Error('Lead not found');
+            Object.assign(lead, data, { updatedAt: new Date() });
+            return lead;
+          },
+          create: async ({ data }: { data: Omit<StoredLead, 'id' | 'createdAt' | 'updatedAt' | 'paymentStatus'> }) => {
+            const now = new Date();
+            const created: StoredLead = {
+              id: `lead_${seq++}`,
+              ...data,
+              paymentStatus: null,
+              createdAt: now,
+              updatedAt: now,
+            };
+            storedLeads.push(created);
+            return created;
+          },
+        },
+      }),
+    }));
+
+    vi.doMock('../app/actions/emails', () => ({
+      sendAssessmentCompleteEmail: sendAssessmentEmailMock,
+      sendAdminNewLeadAlert: sendAdminAlertMock,
+    }));
+
+    return await import('../app/actions/verdic');
+  }
+
+  const sampleInput = {
+    path: 'business' as const,
+    fullName: 'Sam Builder',
+    email: 'SAM@Builder.io',
+    phone: '',
+    businessName: 'Builder Co',
+    businessType: 'llc',
+    industry: 'Construction',
+    revenueRange: '150k-500k',
+    monthlyRevenue: '15k-50k',
+    businessGoal: 'equipment',
+    referralSource: '',
+    creditScoreRange: '750+',
+    hasMetro2Errors: 'no',
+    hardInquiries: '0',
+    hasCollections: 'no',
+    hasBankruptcy: 'no',
+    isAuthorizedUser: 'no',
+    oldestAccountAge: '3-7',
+    creditUtilization: '10-30',
+    businessAge: '3-5',
+    hasBusinessBank: 'yes',
+    hasEIN: 'yes',
+    existingBusinessCredit: '1-2',
+    deniedFunding: 'no',
+    hasDUNS: 'yes',
+    addressType: 'commercial',
+    hasOpenBusinessLoans: 'no',
+    hasFiledBusinessTaxes: 'yes',
+    capitalTarget: '150k-500k',
+    fundingTimeline: '30-60',
+    biggestObstacle: '',
+    workedWithCompanyBefore: 'no',
+  };
+
+  it('rejects invalid input in calculateVerdicScore without creating a lead or emailing', async () => {
+    const { calculateVerdicScore: submitVerdic } = await loadVerdicAction();
+    await expect(
+      submitVerdic({ ...sampleInput, creditScoreRange: '' })
+    ).rejects.toThrow(/Invalid assessment input/);
+
+    expect(storedLeads).toHaveLength(0);
+    expect(sendAssessmentEmailMock).not.toHaveBeenCalled();
+    expect(sendAdminAlertMock).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates rapid repeat submissions and suppresses duplicate emails', async () => {
+    const { calculateVerdicScore: submitVerdic } = await loadVerdicAction();
+
+    const first = await submitVerdic(sampleInput);
+    const second = await submitVerdic({ ...sampleInput, email: 'sam@builder.io' });
+
+    expect(first.leadId).toBe('lead_1');
+    expect(second.leadId).toBe('lead_1');
+    expect(storedLeads).toHaveLength(1);
+    expect(storedLeads[0].email).toBe('sam@builder.io');
+    expect(sendAssessmentEmailMock).toHaveBeenCalledTimes(1);
+    expect(sendAdminAlertMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not overwrite an already-paid lead when re-assessed', async () => {
+    const { calculateVerdicScore: submitVerdic } = await loadVerdicAction();
+    storedLeads.push({
+      id: 'lead_paid',
+      path: 'business',
+      ownerName: 'Sam Builder',
+      email: 'sam@builder.io',
+      phone: null,
+      businessName: 'Builder Co',
+      fundabilityScore: 72,
+      tier: 'B',
+      hasMetro2Errors: false,
+      rawInput: {},
+      status: 'PAID_INTENSIVE',
+      source: 'verdic_intake',
+      paymentStatus: 'paid',
+      createdAt: new Date(Date.now() - 86_400_000),
+      updatedAt: new Date(Date.now() - 86_400_000),
+    });
+
+    const result = await submitVerdic(sampleInput);
+    expect(result.leadId).toBe('lead_1');
+    expect(storedLeads).toHaveLength(2);
+    expect(storedLeads[0].status).toBe('PAID_INTENSIVE');
+  });
+
+  it('normalizes fenced JSON and missing arrays in runVerdicAudit and enforces tier rules', async () => {
+    let callCount = 0;
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      callCount++;
+      if (callCount <= 3) {
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: `\`\`\`json\n{"specialist":"spec_${callCount}","score":120,"summary":"Solid"}\n\`\`\``,
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  overallScore: 68,
+                  tier: 'FUNDABLE', // intentionally mismatched with 68
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const scorecard = await runVerdicAudit({
+      businessName: 'Builder Co',
+      einAgeMonths: 24,
+      monthlyRevenue: 30000,
+      creditScore: 760,
+    });
+
+    expect(scorecard.overallScore).toBe(68);
+    expect(scorecard.tier).toBe('CONDITIONAL');
+    expect(scorecard.actionPlan).toEqual([]);
+    expect(scorecard.specialists).toHaveLength(3);
+    expect(scorecard.specialists[0].score).toBe(100);
+    expect(scorecard.specialists[0].flags).toEqual([]);
+  });
+
+  it('falls back to average specialist score when coordinator returns null or empty overallScore, and tolerates concurrency <= 0', async () => {
+    let callCount = 0;
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      callCount++;
+      if (callCount <= 3) {
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    specialist: `spec_${callCount}`,
+                    score: 80,
+                    flags: [],
+                    summary: 'Healthy',
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  overallScore: null,
+                  actionPlan: ['Keep utilization low'],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const scorecard = await runVerdicAudit(
+      {
+        businessName: 'Fallback Co',
+        einAgeMonths: 36,
+        monthlyRevenue: 40000,
+        creditScore: 760,
+      },
+      0
+    );
+
+    expect(scorecard.overallScore).toBe(80);
+    expect(scorecard.tier).toBe('FUNDABLE');
+    expect(scorecard.actionPlan).toEqual(['Keep utilization low']);
   });
 });

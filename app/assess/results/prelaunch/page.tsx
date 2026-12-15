@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import CheckoutButton, {
+  readStoredVerdicResult,
+  type StoredVerdicData,
+} from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -11,22 +15,8 @@ const roadmapUrl =
   process.env.NEXT_PUBLIC_MEMBERSHIP_CHECKOUT_URL ||
   `mailto:${contactEmail}?subject=Capital%20Architect%20Funding%20Roadmap`;
 
-interface VerdicData {
-  score: number;
-  tier: string;
-  hasMetro2Errors: boolean;
-  fullName: string;
-  path: string;
-  leadId?: string;
-  email?: string;
-}
-
 export default function PrelaunchPage() {
-  const [data] = useState<VerdicData | null>(() => {
-    if (typeof window === "undefined") return null;
-    const stored = sessionStorage.getItem("verdicResult");
-    return stored ? JSON.parse(stored) : null;
-  });
+  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
 
   const firstName = data?.fullName?.split(" ")[0] || "there";
 
@@ -134,17 +124,23 @@ export default function PrelaunchPage() {
 
           {/* CTAs */}
           <div className="results-ctas">
-            <a
-              href={roadmapUrl}
+            <CheckoutButton
+              productType="roadmap"
+              defaultTier="C"
+              defaultPath="pre-business"
+              leadId={data?.leadId}
+              email={data?.email}
+              tier={data?.tier}
+              path={data?.path}
+              fallbackUrl={roadmapUrl}
+              label="Unlock Your Funding Roadmap — $350"
               className="btn-primary results-cta"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Unlock Your Funding Roadmap — $350
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </a>
+              icon={
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              }
+            />
           </div>
 
           <p className="results-fine">

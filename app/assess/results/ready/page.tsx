@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
+import {
+  readStoredVerdicResult,
+  type StoredVerdicData,
+} from "@/app/_components/CheckoutButton";
 import AiScorecardPanel from "@/app/components/AiScorecardPanel";
 
 const contactEmail =
@@ -13,20 +17,8 @@ const strategyCallUrl =
   process.env.NEXT_PUBLIC_MEMBERSHIP_BOOKING_URL ||
   `mailto:${contactEmail}?subject=Capital%20Architect%20Strategy%20Call`;
 
-interface VerdicData {
-  score: number;
-  tier: string;
-  fullName: string;
-  leadId?: string;
-  email?: string;
-}
-
 export default function ReadyPage() {
-  const [data] = useState<VerdicData | null>(() => {
-    if (typeof window === "undefined") return null;
-    const stored = sessionStorage.getItem("verdicResult");
-    return stored ? JSON.parse(stored) : null;
-  });
+  const [data] = useState<StoredVerdicData | null>(() => readStoredVerdicResult());
 
   const firstName = data?.fullName?.split(" ")[0];
 
