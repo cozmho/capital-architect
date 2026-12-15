@@ -1,12 +1,18 @@
-import Stripe from 'stripe';
+import Stripe from "stripe";
 
 let _stripe: Stripe | null = null;
+let _stripeKey: string | null = null;
 
-export function getStripe() {
-  if (_stripe) return _stripe;
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) return null;
-  _stripe = new Stripe(key, { apiVersion: '2025-01-27' as any });
+export function getStripe(): Stripe | null {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!key) {
+    _stripe = null;
+    _stripeKey = null;
+    return null;
+  }
+  if (_stripe && _stripeKey === key) return _stripe;
+  _stripe = new Stripe(key);
+  _stripeKey = key;
   return _stripe;
 }
 
@@ -14,16 +20,22 @@ export function getStripe() {
 export const stripe = {
   checkout: {
     sessions: {
-      create: async (params: any) => {
+      create: async (
+        params: Stripe.Checkout.SessionCreateParams,
+        options?: Stripe.RequestOptions
+      ) => {
         const s = getStripe();
-        if (!s) throw new Error('Stripe not configured');
-        return s.checkout.sessions.create(params);
+        if (!s) throw new Error("Stripe not configured");
+        return s.checkout.sessions.create(params, options);
       },
-      list: async (params: any) => {
+      list: async (
+        params?: Stripe.Checkout.SessionListParams,
+        options?: Stripe.RequestOptions
+      ) => {
         const s = getStripe();
-        if (!s) throw new Error('Stripe not configured');
-        return s.checkout.sessions.list(params);
+        if (!s) throw new Error("Stripe not configured");
+        return s.checkout.sessions.list(params, options);
       },
     },
   },
-} as any;
+};
