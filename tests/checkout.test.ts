@@ -77,6 +77,10 @@ describe("POST /api/checkout route handler", () => {
     rawBody: string,
     headers: Record<string, string> = {}
   ) {
+    vi.doMock("@/lib/email-templates", async () => {
+      return await import("../lib/email-templates");
+    });
+
     vi.doMock("@/lib/stripe", () => ({
       getStripe: () =>
         mockStripeEnabled
@@ -302,5 +306,337 @@ describe("POST /api/checkout route handler", () => {
       productType: "intensive",
       businessName: "Biz LLC",
     });
+  });
+
+  it("enforces canonical product pricing and tier/path return URLs aligned with stripe-webhook and resolveResultsRoute", async () => {
+    const cases: Array<{
+      productType: "intensive" | "roadmap" | "repair_kit";
+      tier?: string;
+      path?: string;
+      expectedAmount: number;
+      expectedName: string;
+      expectedTier: "A" | "B" | "C";
+      expectedRoute: "ready" | "prep" | "repair" | "prelaunch";
+      expectedWebhookStatus: string;
+    }> = [
+      {
+        productType: "intensive",
+        tier: "A",
+        path: "business",
+        expectedAmount: 150000,
+        expectedName: "Funding Readiness Intensive",
+        expectedTier: "A",
+        expectedRoute: "ready",
+        expectedWebhookStatus: "PAID_INTENSIVE",
+      },
+      {
+        productType: "intensive",
+        tier: "B",
+        path: "business",
+        expectedAmount: 150000,
+        expectedName: "Funding Readiness Intensive",
+        expectedTier: "B",
+        expectedRoute: "prep",
+        expectedWebhookStatus: "PAID_INTENSIVE",
+      },
+      {
+        productType: "intensive",
+        tier: "B",
+        path: "pre-business",
+        expectedAmount: 150000,
+        expectedName: "Funding Readiness Intensive",
+        expectedTier: "B",
+        expectedRoute: "prep",
+        expectedWebhookStatus: "PAID_INTENSIVE",
+      },
+      {
+        productType: "repair_kit",
+        tier: "C",
+        path: "business",
+        expectedAmount: 4700,
+        expectedName: "DIY Credit Repair Guide",
+        expectedTier: "C",
+        expectedRoute: "repair",
+        expectedWebhookStatus: "PAID_REPAIR_KIT",
+      },
+      {
+        productType: "roadmap",
+        path: "pre-business",
+        expectedAmount: 35000,
+        expectedName: "Funding Roadmap",
+        expectedTier: "C",
+        expectedRoute: "prelaunch",
+        expectedWebhookStatus: "PAID_ROADMAP",
+      },
+      {
+        productType: "repair_kit",
+        expectedAmount: 4700,
+        expectedName: "DIY Credit Repair Guide",
+        expectedTier: "C",
+        expectedRoute: "repair",
+        expectedWebhookStatus: "PAID_REPAIR_KIT",
+      },
+    ];
+
+    const { resolveProductAndStatus, resolveTier } = await import(
+      "../lib/stripe-webhook"
+    );
+    const { resolveResultsRoute } = await import("../lib/email-templates");
+
+    for (const c of cases) {
+      createCalls.length = 0;
+      const res = await postCheckout(
+        JSON.stringify({
+          email: "buyer@example.com",
+          productType: c.productType,
+          ...(c.tier ? { tier: c.tier } : {}),
+          ...(c.path ? { path: c.path } : {}),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(createCalls).toHaveLength(1);
+      const params = createCalls[0].params;
+      const lineItems = params.line_items as Array<{
+        price_data: {
+          currency: string;
+          unit_amount: number;
+          product_data: { name: string };
+        };
+        quantity: number;
+      }>;
+      expect(lineItems).toHaveLength(1);
+      expect(lineItems[0].price_data.currency).toBe("usd");
+      expect(lineItems[0].price_data.unit_amount).toBe(c.expectedAmount);
+      expect(lineItems[0].price_data.product_data.name).toBe(c.expectedName);
+      expect(lineItems[0].quantity).toBe(1);
+
+      const metadata = params.metadata as Record<string, string>;
+      expect(metadata).toEqual({
+        leadId: "",
+        tier: c.expectedTier,
+        productType: c.productType,
+      });
+
+      const piData = params.payment_intent_data as {
+        metadata: Record<string, string>;
+      };
+      expect(piData.metadata).toEqual({
+        leadId: "",
+        email: "buyer@example.com",
+        tier: c.expectedTier,
+        productType: c.productType,
+      });
+
+      expect(resolveResultsRoute(c.expectedTier, c.path)).toBe(
+        c.expectedRoute
+      );
+      expect(params.success_url).toBe(
+        `https://capitalarchitect.tech/assess/results/${c.expectedRoute}?payment=success&session_id={CHECKOUT_SESSION_ID}`
+      );
+      expect(params.cancel_url).toBe(
+        `https://capitalarchitect.tech/assess/results/${c.expectedRoute}?payment=cancelled`
+      );
+
+      expect(
+        resolveProductAndStatus(metadata, lineItems[0].price_data.unit_amount)
+      ).toEqual({
+        productType: c.productType,
+        status: c.expectedWebhookStatus,
+      });
+      expect(resolveTier(metadata.tier, c.productType)).toBe(c.expectedTier);
+    }
+  });
+
+  it("validates productType, path, and idempotencyKey and forwards body.idempotencyKey when header is omitted", async () => {
+    expect(
+      (
+        await postCheckout(
+          JSON.stringify({ email: "a@b.com", productType: "unknown" })
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await postCheckout(
+          JSON.stringify({
+            email: "a@b.com",
+            productType: "roadmap",
+            path: "invalid-path",
+          })
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await postCheckout(
+          JSON.stringify({
+            email: "a@b.com",
+            productType: "roadmap",
+            idempotencyKey: 12345,
+          })
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await postCheckout(
+          JSON.stringify({
+            email: "a@b.com",
+            productType: "roadmap",
+            idempotencyKey: "k".repeat(256),
+          })
+        )
+      ).status
+    ).toBe(400);
+    expect(createCalls).toHaveLength(0);
+
+    const bodyKeyRes = await postCheckout(
+      JSON.stringify({
+        email: "a@b.com",
+        productType: "roadmap",
+        path: "pre-business",
+        idempotencyKey: "idem_from_body",
+      })
+    );
+    expect(bodyKeyRes.status).toBe(200);
+    expect(createCalls[0].options).toEqual({ idempotencyKey: "idem_from_body" });
+
+    const headerWinsRes = await postCheckout(
+      JSON.stringify({
+        email: "a@b.com",
+        productType: "roadmap",
+        path: "pre-business",
+        idempotencyKey: "idem_from_body",
+      }),
+      { "Idempotency-Key": "idem_from_header" }
+    );
+    expect(headerWinsRes.status).toBe(200);
+    expect(createCalls[1].options).toEqual({
+      idempotencyKey: "idem_from_header",
+    });
+  });
+
+  it("returns 502 when Stripe session does not include a redirect URL", async () => {
+    vi.doMock("@/lib/email-templates", async () => {
+      return await import("../lib/email-templates");
+    });
+    vi.doMock("@/lib/stripe", () => ({
+      getStripe: () => ({
+        checkout: {
+          sessions: {
+            create: async () => ({ id: "cs_no_url", url: null }),
+          },
+        },
+      }),
+    }));
+    vi.doMock("@/lib/prisma", () => ({
+      getPrismaClient: () => ({
+        lead: {
+          findUnique: async () => null,
+          findFirst: async () => null,
+        },
+      }),
+    }));
+
+    const { POST } = await import("../app/api/checkout/route");
+    const req = new Request("http://localhost/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "user@example.com",
+        productType: "intensive",
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(502);
+  });
+});
+
+describe("CheckoutButton fallback and SSR contract", () => {
+  it("handles 503 unconfigured fallback, network error fallback, and unsafe URL rejection", async () => {
+    const { isSafeRedirectUrl, resolveCheckoutFallback } = await import(
+      "../app/_components/CheckoutButton"
+    );
+
+    expect(isSafeRedirectUrl("https://buy.stripe.com/test", false)).toBe(true);
+    expect(isSafeRedirectUrl("mailto:support@capitalarchitect.tech", true)).toBe(
+      true
+    );
+    expect(
+      isSafeRedirectUrl("mailto:support@capitalarchitect.tech", false)
+    ).toBe(false);
+    expect(isSafeRedirectUrl("javascript:alert(1)", true)).toBe(false);
+
+    // 503 with mailto or Stripe payment link falls back cleanly
+    expect(
+      resolveCheckoutFallback({
+        status: 503,
+        error: "Stripe not configured",
+        fallbackUrl: "mailto:support@capitalarchitect.tech?subject=Roadmap",
+      })
+    ).toEqual({
+      redirectUrl: "mailto:support@capitalarchitect.tech?subject=Roadmap",
+    });
+
+    expect(
+      resolveCheckoutFallback({
+        status: 503,
+        error: "Stripe not configured",
+        fallbackUrl: "https://buy.stripe.com/test_123",
+      })
+    ).toEqual({
+      redirectUrl: "https://buy.stripe.com/test_123",
+    });
+
+    // 503 without fallback surfaces error
+    expect(
+      resolveCheckoutFallback({
+        status: 503,
+        error: "Stripe not configured",
+      })
+    ).toEqual({
+      errorMessage: "Stripe not configured",
+    });
+
+    // Network error does NOT trigger mailto fallback, only HTTPS/relative payment link
+    expect(
+      resolveCheckoutFallback({
+        isNetworkError: true,
+        fallbackUrl: "mailto:support@capitalarchitect.tech",
+      })
+    ).toEqual({
+      errorMessage: "Network error starting checkout. Please try again.",
+    });
+
+    expect(
+      resolveCheckoutFallback({
+        isNetworkError: true,
+        fallbackUrl: "https://buy.stripe.com/test_123",
+      })
+    ).toEqual({
+      redirectUrl: "https://buy.stripe.com/test_123",
+    });
+  });
+
+  it("renders CheckoutButton cleanly for server/client hydration", async () => {
+    const React = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: CheckoutButton } = await import(
+      "../app/_components/CheckoutButton"
+    );
+
+    const html = renderToStaticMarkup(
+      React.createElement(CheckoutButton, {
+        productType: "roadmap",
+        defaultTier: "C",
+        defaultPath: "pre-business",
+        label: "Unlock Your Funding Roadmap — $350",
+        className: "btn-primary",
+      })
+    );
+
+    expect(html).toContain("Unlock Your Funding Roadmap — $350");
   });
 });

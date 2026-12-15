@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getPrismaClient } from "@/lib/prisma";
+import { getFundabilityScoreBreakdown } from "@/lib/scoring-logic";
 import { ArrowLeft, AlertCircle, CheckCircle2, Info, Building2, Search, FileWarning } from "lucide-react";
 import Link from "next/link";
 
@@ -21,59 +22,15 @@ export default async function LeadDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  // Scoring Logic Re-calculation for visualization
-  const baseScore = 100;
-  let currentScore = baseScore;
-  const deductions: { label: string; value: number; type: "deduction" | "addition" | "neutral" }[] = [];
-
-  // Metro 2 Deductions
-  if (lead.metro2ErrorCount && lead.metro2ErrorCount > 0) {
-    const penalty = lead.metro2ErrorCount * 15;
-    deductions.push({
-      label: `${lead.metro2ErrorCount} Metro 2 Errors (-15 each)`,
-      value: penalty,
-      type: "deduction",
-    });
-    currentScore -= penalty;
-  }
-
-  // Inquiry Deductions
-  if (lead.recentInquiries !== null && lead.recentInquiries !== undefined) {
-    if (lead.recentInquiries > 4) {
-      deductions.push({
-        label: `${lead.recentInquiries} Recent Inquiries (Critical)`,
-        value: 20,
-        type: "deduction",
-      });
-      currentScore -= 20;
-    } else if (lead.recentInquiries >= 2) {
-      deductions.push({
-        label: `${lead.recentInquiries} Recent Inquiries (Moderate)`,
-        value: 10,
-        type: "deduction",
-      });
-      currentScore -= 10;
-    }
-  }
-
-  // Entity Type Additions
-  if (lead.entityType === "LLC") {
-    deductions.push({
-      label: "LLC Entity Type Bonus",
-      value: 10,
-      type: "addition",
-    });
-    currentScore += 10;
-  } else if (lead.entityType === "Private Trust") {
-    deductions.push({
-      label: "Private Trust Bonus",
-      value: 15,
-      type: "addition",
-    });
-    currentScore += 15;
-  }
-
-  const finalScore = Math.max(0, Math.min(100, currentScore));
+  // Canonical baseline scoring breakdown from lib/scoring-logic.ts
+  const { score: finalScore, factors: deductions } = getFundabilityScoreBreakdown({
+    ficoScore: lead.ficoScore,
+    metro2ErrorCount: lead.metro2ErrorCount,
+    recentInquiries: lead.recentInquiries,
+    monthlyRevenue: lead.monthlyRevenue,
+    timeInBusiness: lead.timeInBusiness,
+    entityType: lead.entityType,
+  });
 
   return (
     <main className="min-h-screen bg-[#060A14] px-6 py-10 text-zinc-100">

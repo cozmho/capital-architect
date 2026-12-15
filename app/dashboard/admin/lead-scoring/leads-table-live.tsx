@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { resolveTierFromScore } from "@/lib/scoring-logic";
 
 type VerdictTier = "A" | "B" | "C" | "UNSCORED";
 
@@ -11,6 +12,7 @@ type LeadRow = {
   ownerName: string | null;
   email: string | null;
   fundabilityScore: number | null;
+  path?: string | null;
   entityType: string | null;
   metro2ErrorCount: number | null;
   recentInquiries: number | null;
@@ -27,11 +29,9 @@ type LeadsTableLiveProps = {
   pollIntervalMs?: number;
 };
 
-function computeTier(score: number | null): VerdictTier {
+function computeTier(score: number | null, path?: string | null): VerdictTier {
   if (score === null || score === undefined) return "UNSCORED";
-  if (score >= 80) return "A";
-  if (score >= 65) return "B";
-  return "C";
+  return resolveTierFromScore(score, path);
 }
 
 function getTierBadgeClass(tier: VerdictTier): string {
@@ -120,7 +120,11 @@ export default function LeadsTableLive({
   }, [pollIntervalMs]);
 
   const leadsWithTiers = useMemo<LeadRowWithTier[]>(
-    () => leads.map((lead) => ({ ...lead, tier: computeTier(lead.fundabilityScore) })),
+    () =>
+      leads.map((lead) => ({
+        ...lead,
+        tier: computeTier(lead.fundabilityScore, lead.path),
+      })),
     [leads]
   );
 

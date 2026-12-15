@@ -6,6 +6,9 @@ import {
   scorePreBusinessPath,
   validateVerdicFormData,
   assignTier,
+  FUNDABILITY_TIER_THRESHOLDS,
+  resolveTierFromScore,
+  getFundabilityScoreBreakdown,
 } from '../lib/scoring-logic';
 import { runVerdicAudit } from '../src/lib/verdic/orchestrator';
 
@@ -1330,5 +1333,115 @@ describe('Server action & AI orchestrator integration', () => {
     expect(scorecard.overallScore).toBe(80);
     expect(scorecard.tier).toBe('FUNDABLE');
     expect(scorecard.actionPlan).toEqual(['Keep utilization low']);
+  });
+});
+
+describe('Single-source tier cutoffs and score breakdown', () => {
+  it('resolveTierFromScore honors business (80/65) and pre-business (80/55) cutoffs', () => {
+    expect(FUNDABILITY_TIER_THRESHOLDS).toEqual({ A: 80, B: 65, PRE_BUSINESS_B: 55 });
+
+    expect(resolveTierFromScore(80)).toBe('A');
+    expect(resolveTierFromScore(79)).toBe('B');
+    expect(resolveTierFromScore(65)).toBe('B');
+    expect(resolveTierFromScore(64)).toBe('C');
+
+    expect(resolveTierFromScore(80, 'pre-business')).toBe('A');
+    expect(resolveTierFromScore(64, 'pre-business')).toBe('B');
+    expect(resolveTierFromScore(55, 'pre-business')).toBe('B');
+    expect(resolveTierFromScore(54, 'pre-business')).toBe('C');
+  });
+
+  it('getFundabilityScoreBreakdown matches calculateFundabilityScore across combinations', () => {
+    const samples = [
+      {},
+      { entityType: 'Private Trust', ficoScore: 760, monthlyRevenue: 60000, timeInBusiness: 30 },
+      { entityType: 'LLC', ficoScore: 680, metro2ErrorCount: 2, recentInquiries: 3, monthlyRevenue: 15000, timeInBusiness: 12 },
+      { entityType: 'Corporation', ficoScore: 620, metro2ErrorCount: 1, recentInquiries: 5 },
+      { entityType: 'Sole Proprietor', ficoScore: 540, metro2ErrorCount: 4, recentInquiries: 6 },
+    ];
+
+    for (const sample of samples) {
+      const breakdown = getFundabilityScoreBreakdown(sample);
+      expect(breakdown.score).toBe(calculateFundabilityScore(sample));
+      expect(Array.isArray(breakdown.factors)).toBe(true);
+    }
+  });
+
+  it('POST /api/sequence-cards uses canonical 80/65 tier cutoffs instead of drifted 80/70', async () => {
+    vi.resetModules();
+    let mockCreditScore = 68;
+
+    vi.doMock('@/lib/scoring-logic', async () => await import('../lib/scoring-logic'));
+    vi.doMock('@/lib/supabase', () => ({
+      supabase: {
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              single: async () => ({
+                data: { id: 'p_1', creditScore: mockCreditScore, cards_applied: [] },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      },
+    }));
+
+    const { POST } = await import('../app/api/sequence-cards/route');
+
+    const callWith = async (score: number) => {
+      mockCreditScore = score;
+      const req = new Request('http://localhost/api/sequence-cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prospectId: 'p_1' }),
+      });
+      return POST(req as never);
+    };
+
+    const resA = await callWith(80);
+    expect((await resA.json()).tier).toBe('A');
+
+    // Score 68 was previously misclassified as 'C' under the drifted >= 70 cutoff
+    const resB = await callWith(68);
+    expect((await resB.json()).tier).toBe('B');
+
+    const resC = await callWith(64);
+    expect((await resC.json()).tier).toBe('C');
+  });
+
+  it('POST /api/intake delegates tier assignment to canonical lib/scoring-logic assignTier', async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/scoring-logic', async () => await import('../lib/scoring-logic'));
+    vi.doMock('next/cache', () => ({ revalidatePath: vi.fn() }));
+    vi.doMock('@/lib/prisma', () => ({
+      getPrismaClient: () => ({
+        lead: {
+          upsert: async ({ create }: { create: { id: string; tier: string } }) => ({
+            id: create.id,
+            tier: create.tier,
+          }),
+        },
+      }),
+    }));
+
+    const { POST } = await import('../app/api/intake/route');
+    const req = new Request('http://localhost/api/intake', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        businessName: 'Single Source LLC',
+        ficoBand: '680',
+        utilizationBand: '31-50%',
+        bankruptcy: 'no',
+        recentLates: 'no',
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; assignedTier: string };
+    expect(body.ok).toBe(true);
+    expect(body.assignedTier).toBe('A');
   });
 });

@@ -2,6 +2,7 @@
 
 import { Bot, Loader2, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { resolveTierFromScore } from "@/lib/scoring-logic";
 
 type LeadRow = {
   id: string;
@@ -9,6 +10,7 @@ type LeadRow = {
   ownerName: string | null;
   email: string | null;
   fundabilityScore: number | null;
+  path?: string | null;
   entityType: string | null;
   metro2ErrorCount: number | null;
   recentInquiries: number | null;
@@ -34,11 +36,9 @@ type Props = {
 
 type VerdictTier = "A" | "B" | "C" | "UNSCORED";
 
-function computeTier(score: number | null): VerdictTier {
+function computeTier(score: number | null, path?: string | null): VerdictTier {
   if (score === null || score === undefined) return "UNSCORED";
-  if (score >= 80) return "A";
-  if (score >= 65) return "B";
-  return "C";
+  return resolveTierFromScore(score, path);
 }
 
 function getTierBadgeClass(tier: VerdictTier): string {
@@ -175,7 +175,7 @@ export default function LeadScoringTable({ leads, tierCounts }: Props) {
               <tbody>
                 {leads.length ? (
                   leads.map((lead) => {
-                    const tier = computeTier(lead.fundabilityScore);
+                    const tier = computeTier(lead.fundabilityScore, lead.path);
                     const currentStrategy = strategyState[lead.id];
 
                     return (

@@ -36,6 +36,7 @@ export async function GET() {
         ownerName: true,
         email: true,
         fundabilityScore: true,
+        path: true,
         entityType: true,
         metro2ErrorCount: true,
         recentInquiries: true,

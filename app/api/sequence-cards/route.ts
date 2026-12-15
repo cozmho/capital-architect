@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { resolveTierFromScore } from "@/lib/scoring-logic";
 
 type ApplicationStatus = 'not_applied' | 'applied' | 'approved' | 'rejected' | 'approved_no_scrape';
 type CardInfo = {
@@ -29,13 +30,6 @@ type SequencingResult = {
   cards: CardInfo[];
   nextAction: string;
   velocity: { months: number; applications: number };
-};
-
-// Check credit score tier
-const getTier = (score: number): 'A' | 'B' | 'C' => {
-  if (score >= 80) return 'A';
-  if (score >= 70) return 'B';
-  return 'C';
 };
 
 // Validate velocity (max 2/24 for Chase, 1/24 for others)
@@ -84,7 +78,7 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
     
-    const tier = getTier(prospect.creditScore);
+    const tier = resolveTierFromScore(prospect.creditScore);
     const existingCards = prospect.cards_applied || [];
     
     // Define sequencing rules

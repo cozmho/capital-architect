@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { getPrismaClient } from "@/lib/prisma";
+import { resolveResultsRoute } from "@/lib/email-templates";
 
 const PRODUCTS: Record<
   string,
@@ -23,12 +24,6 @@ const PRODUCTS: Record<
     amount: 4700, // $47
     description: "Step-by-step disputation process with letter templates",
   },
-};
-
-const TIER_ROUTES: Record<string, string> = {
-  A: "ready",
-  B: "prep",
-  C: "repair",
 };
 
 const VALID_TIERS = new Set(["A", "B", "C"]);
@@ -183,8 +178,9 @@ export async function POST(req: Request) {
         resolvedLeadTier = VALID_TIERS.has(existingLead.tier)
           ? existingLead.tier
           : null;
-        if (!resolvedPath && existingLead.path) {
-          resolvedPath = existingLead.path;
+        const normalizedDbPath = existingLead.path?.trim().toLowerCase() || "";
+        if (!resolvedPath && VALID_PATHS.has(normalizedDbPath)) {
+          resolvedPath = normalizedDbPath;
         }
       } else {
         resolvedLeadId = null;
@@ -235,8 +231,10 @@ export async function POST(req: Request) {
           resolvedLeadTier = VALID_TIERS.has(matchedLead.tier)
             ? matchedLead.tier
             : null;
-          if (!resolvedPath && matchedLead.path) {
-            resolvedPath = matchedLead.path;
+          const normalizedMatchedPath =
+            matchedLead.path?.trim().toLowerCase() || "";
+          if (!resolvedPath && VALID_PATHS.has(normalizedMatchedPath)) {
+            resolvedPath = normalizedMatchedPath;
           }
         }
       } catch (dbErr) {
@@ -245,16 +243,16 @@ export async function POST(req: Request) {
     }
   }
 
-  const finalTier =
-    requestedTier ||
-    resolvedLeadTier ||
-    (rawProductType === "repair_kit" ? "C" : "B");
+  const defaultTierForProduct =
+    rawProductType === "repair_kit" ||
+    (rawProductType === "roadmap" && resolvedPath === "pre-business")
+      ? "C"
+      : "B";
 
-  const tierRoute =
-    resolvedPath === "pre-business" && finalTier === "C"
-      ? "prelaunch"
-      : TIER_ROUTES[finalTier] ||
-        (rawProductType === "repair_kit" ? "repair" : "prep");
+  const finalTier =
+    requestedTier || resolvedLeadTier || defaultTierForProduct;
+
+  const tierRoute = resolveResultsRoute(finalTier, resolvedPath);
 
   const rawBaseUrl =
     process.env.NEXT_PUBLIC_BASE_URL?.trim() || "https://capitalarchitect.tech";
@@ -269,6 +267,16 @@ export async function POST(req: Request) {
     metadata.businessName = resolvedBusinessName;
   }
 
+  if (
+    body.idempotencyKey !== undefined &&
+    body.idempotencyKey !== null &&
+    typeof body.idempotencyKey !== "string"
+  ) {
+    return NextResponse.json(
+      { error: "Invalid idempotencyKey" },
+      { status: 400 }
+    );
+  }
   const headerIdempotencyKey = req.headers.get("idempotency-key")?.trim();
   const bodyIdempotencyKey =
     typeof body.idempotencyKey === "string"

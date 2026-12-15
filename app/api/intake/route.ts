@@ -3,76 +3,15 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
 import { getPrismaClient } from "@/lib/prisma";
-
-type IntakePayload = {
-  leadName?: string;
-  businessName?: string;
-  ficoBand?: string;
-  utilizationBand?: string;
-  bankruptcy?: string;
-  recentLates?: string;
-  sourceLeadId?: string;
-  source?: string;
-};
+import {
+  assignTier,
+  normalizeText,
+  normalizeYesNo,
+  parseUtilizationBand,
+  type IntakePayload,
+} from "@/lib/scoring-logic";
 
 type IntakeSource = "website" | "google" | "calendly" | "unknown";
-
-function normalizeText(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function normalizeYesNo(value?: string): "yes" | "no" | "unknown" {
-  if (!value) return "unknown";
-  const normalized = normalizeText(value);
-  if (["yes", "y", "true"].includes(normalized)) return "yes";
-  if (["no", "n", "false"].includes(normalized)) return "no";
-  return "unknown";
-}
-
-function parseFicoBand(value?: string): number | null {
-  if (!value) return null;
-  const normalized = normalizeText(value);
-
-  if (normalized.includes("720")) return 720;
-  if (normalized.includes("680")) return 680;
-  if (normalized.includes("620")) return 620;
-  if (normalized.includes("under 620") || normalized.includes("<620")) return 0;
-
-  return null;
-}
-
-function parseUtilizationBand(value?: string): number | null {
-  if (!value) return null;
-  const normalized = normalizeText(value);
-
-  if (normalized.includes("maxed")) return 100;
-  if (normalized.includes("0-30") || normalized.includes("0 - 30")) return 30;
-  if (normalized.includes("31-50") || normalized.includes("31 - 50")) return 50;
-  if (normalized.includes("51-80") || normalized.includes("51 - 80")) return 80;
-
-  return null;
-}
-
-function assignTier(payload: IntakePayload): "A" | "B" | "C" | "CHECK_MANUALLY" {
-  const fico = parseFicoBand(payload.ficoBand);
-  const utilization = parseUtilizationBand(payload.utilizationBand);
-  const bankruptcy = normalizeYesNo(payload.bankruptcy);
-  const recentLates = normalizeYesNo(payload.recentLates);
-
-  if (bankruptcy === "yes" || recentLates === "yes") {
-    return "C";
-  }
-
-  if (fico === null || utilization === null || bankruptcy === "unknown" || recentLates === "unknown") {
-    return "CHECK_MANUALLY";
-  }
-
-  if (fico >= 680 && utilization <= 50) {
-    return "A";
-  }
-
-  return "B";
-}
 
 function getStableLeadId(payload: IntakePayload): string {
   const businessName = payload.businessName ?? payload.leadName ?? "unknown";

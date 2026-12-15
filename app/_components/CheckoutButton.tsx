@@ -1,7 +1,49 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { CheckCircle2, AlertCircle } from "lucide-react";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isSafeRedirectUrl(
+  url: string | undefined,
+  allowMailto: boolean
+): url is string {
+  if (!url) return false;
+  if (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("/")) {
+    return true;
+  }
+  return allowMailto && url.startsWith("mailto:");
+}
+
+export function resolveCheckoutFallback(options: {
+  status?: number;
+  error?: string;
+  fallbackUrl?: string;
+  isNetworkError?: boolean;
+}): { redirectUrl?: string; errorMessage?: string } {
+  if (options.isNetworkError) {
+    if (isSafeRedirectUrl(options.fallbackUrl, false)) {
+      return { redirectUrl: options.fallbackUrl };
+    }
+    return { errorMessage: "Network error starting checkout. Please try again." };
+  }
+
+  if (options.status === 503 && isSafeRedirectUrl(options.fallbackUrl, true)) {
+    return { redirectUrl: options.fallbackUrl };
+  }
+
+  return {
+    errorMessage:
+      options.error || "Unable to start checkout right now. Please try again.",
+  };
+}
 
 export interface StoredVerdicData {
   score?: number;
@@ -84,27 +126,47 @@ export default function CheckoutButton({
   const [promptEmail, setPromptEmail] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
   const effectiveEmail = (email || manualEmail).trim().toLowerCase();
+
+  function getIdempotencyKey(payload: Record<string, string | undefined>): string {
+    const signature = JSON.stringify([
+      payload.email || "",
+      payload.leadId || "",
+      payload.tier || "",
+      payload.path || "",
+      payload.productType || "",
+    ]);
+    if (idempotencyRef.current?.signature === signature) {
+      return idempotencyRef.current.key;
+    }
+    const key = createIdempotencyKey();
+    idempotencyRef.current = { signature, key };
+    return key;
+  }
 
   async function startCheckout(targetEmail: string) {
     setLoading(true);
     setError(null);
+
+    const requestBody = {
+      email: targetEmail,
+      leadId: leadId || undefined,
+      tier: tier || defaultTier,
+      path: path || defaultPath,
+      productType,
+    };
+    const idempotencyKey = getIdempotencyKey(requestBody);
 
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": createIdempotencyKey(),
+          "Idempotency-Key": idempotencyKey,
         },
-        body: JSON.stringify({
-          email: targetEmail,
-          leadId: leadId || undefined,
-          tier: tier || defaultTier,
-          path: path || defaultPath,
-          productType,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
@@ -112,25 +174,39 @@ export default function CheckoutButton({
         error?: string;
       };
 
-      if (response.ok && payload.url) {
+      if (response.ok && isSafeRedirectUrl(payload.url, false)) {
+        idempotencyRef.current = null;
         window.location.assign(payload.url);
         return;
       }
 
-      if (response.status === 503 && fallbackUrl) {
-        window.location.assign(fallbackUrl);
+      const outcome = resolveCheckoutFallback({
+        status: response.status,
+        error: payload.error,
+        fallbackUrl,
+      });
+      if (outcome.redirectUrl) {
+        idempotencyRef.current = null;
+        window.location.assign(outcome.redirectUrl);
         return;
       }
 
       setError(
-        payload.error || "Unable to start checkout right now. Please try again."
+        outcome.errorMessage ||
+          "Unable to start checkout right now. Please try again."
       );
     } catch {
-      if (fallbackUrl && !fallbackUrl.startsWith("mailto:")) {
-        window.location.assign(fallbackUrl);
+      const outcome = resolveCheckoutFallback({
+        fallbackUrl,
+        isNetworkError: true,
+      });
+      if (outcome.redirectUrl) {
+        window.location.assign(outcome.redirectUrl);
         return;
       }
-      setError("Network error starting checkout. Please try again.");
+      setError(
+        outcome.errorMessage || "Network error starting checkout. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -138,7 +214,7 @@ export default function CheckoutButton({
 
   function handlePrimaryClick() {
     if (loading) return;
-    if (effectiveEmail) {
+    if (effectiveEmail && EMAIL_PATTERN.test(effectiveEmail)) {
       void startCheckout(effectiveEmail);
       return;
     }
@@ -150,7 +226,7 @@ export default function CheckoutButton({
     e.preventDefault();
     if (loading) return;
     const trimmed = manualEmail.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    if (!EMAIL_PATTERN.test(trimmed)) {
       setError("Please enter a valid email address.");
       return;
     }

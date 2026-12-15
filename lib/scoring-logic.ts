@@ -16,62 +16,149 @@ export type ScoringInput = {
   timeInBusiness?: number | null;
 };
 
+export const FUNDABILITY_TIER_THRESHOLDS = {
+  A: 80,
+  B: 65,
+  PRE_BUSINESS_B: 55,
+} as const;
+
+export function resolveTierFromScore(
+  score: number,
+  path?: string | null
+): "A" | "B" | "C" {
+  if (score >= FUNDABILITY_TIER_THRESHOLDS.A) return "A";
+  const tierBThreshold =
+    path?.trim().toLowerCase() === "pre-business"
+      ? FUNDABILITY_TIER_THRESHOLDS.PRE_BUSINESS_B
+      : FUNDABILITY_TIER_THRESHOLDS.B;
+  if (score >= tierBThreshold) return "B";
+  return "C";
+}
+
+export type FundabilityScoreFactor = {
+  label: string;
+  value: number;
+  type: "deduction" | "addition";
+};
+
 /**
- * Calculates the fundability score based on baseline criteria.
- * Starts at 100 and applies deductions/bonuses.
+ * Calculates the fundability score and its deterministic factor breakdown
+ * from baseline underwriting criteria. Starts at 100 and applies deductions/bonuses.
  */
-export function calculateFundabilityScoreSync(input: ScoringInput): number {
+export function getFundabilityScoreBreakdown(input: ScoringInput): {
+  score: number;
+  factors: FundabilityScoreFactor[];
+} {
   let score = 100;
+  const factors: FundabilityScoreFactor[] = [];
 
   // 1. Credit Quality (FICO) - High Impact
   if (typeof input.ficoScore === "number" && Number.isFinite(input.ficoScore) && input.ficoScore > 0) {
     const fico = Math.max(300, Math.min(850, input.ficoScore));
-    if (fico >= 740) score += 5;
-    else if (fico < 580) score -= 40;
-    else if (fico < 640) score -= 20;
-    else if (fico < 700) score -= 10;
+    if (fico >= 740) {
+      score += 5;
+      factors.push({ label: `FICO Score ${fico} (740+ Prime Bonus)`, value: 5, type: "addition" });
+    } else if (fico < 580) {
+      score -= 40;
+      factors.push({ label: `FICO Score ${fico} (<580 Subprime Penalty)`, value: 40, type: "deduction" });
+    } else if (fico < 640) {
+      score -= 20;
+      factors.push({ label: `FICO Score ${fico} (580–639 Penalty)`, value: 20, type: "deduction" });
+    } else if (fico < 700) {
+      score -= 10;
+      factors.push({ label: `FICO Score ${fico} (640–699 Penalty)`, value: 10, type: "deduction" });
+    }
   }
 
   // 2. Metro 2 Compliance Errors - Critical Impact
   if (typeof input.metro2ErrorCount === "number" && Number.isFinite(input.metro2ErrorCount) && input.metro2ErrorCount > 0) {
     const errors = Math.max(0, Math.floor(input.metro2ErrorCount));
-    score -= errors * 10;
+    if (errors > 0) {
+      const penalty = errors * 10;
+      score -= penalty;
+      factors.push({
+        label: `${errors} Metro 2 Error${errors === 1 ? "" : "s"} (-10 each)`,
+        value: penalty,
+        type: "deduction",
+      });
+    }
   }
 
   // 3. Underwriting (Inquiries) - Medium Impact
   if (typeof input.recentInquiries === "number" && Number.isFinite(input.recentInquiries)) {
     const inquiries = Math.max(0, input.recentInquiries);
-    if (inquiries >= 5) score -= 20;
-    else if (inquiries >= 3) score -= 10;
-    else if (inquiries >= 1) score -= 5;
+    if (inquiries >= 5) {
+      score -= 20;
+      factors.push({ label: `${inquiries} Recent Inquiries (5+ Critical)`, value: 20, type: "deduction" });
+    } else if (inquiries >= 3) {
+      score -= 10;
+      factors.push({ label: `${inquiries} Recent Inquiries (3–4 Moderate)`, value: 10, type: "deduction" });
+    } else if (inquiries >= 1) {
+      score -= 5;
+      factors.push({
+        label: `${inquiries} Recent Inquir${inquiries === 1 ? "y" : "ies"} (1–2 Minor)`,
+        value: 5,
+        type: "deduction",
+      });
+    }
   }
 
   // 4. Revenue & Stability - Positive Impact
   if (typeof input.monthlyRevenue === "number" && Number.isFinite(input.monthlyRevenue) && input.monthlyRevenue > 0) {
     const revenue = Math.max(0, input.monthlyRevenue);
-    if (revenue >= 50000) score += 10;
-    else if (revenue >= 10000) score += 5;
+    if (revenue >= 50000) {
+      score += 10;
+      factors.push({ label: "Monthly Revenue ($50k+ Bonus)", value: 10, type: "addition" });
+    } else if (revenue >= 10000) {
+      score += 5;
+      factors.push({ label: "Monthly Revenue ($10k+ Bonus)", value: 5, type: "addition" });
+    }
   }
 
   if (typeof input.timeInBusiness === "number" && Number.isFinite(input.timeInBusiness) && input.timeInBusiness > 0) {
     const months = Math.max(0, input.timeInBusiness);
-    if (months >= 24) score += 10;
-    else if (months >= 12) score += 5;
+    if (months >= 24) {
+      score += 10;
+      factors.push({ label: `Time in Business (${months} mo, 24+ mo Bonus)`, value: 10, type: "addition" });
+    } else if (months >= 12) {
+      score += 5;
+      factors.push({ label: `Time in Business (${months} mo, 12+ mo Bonus)`, value: 5, type: "addition" });
+    }
   }
 
   // 5. Entity Structure
-  if (input.entityType === "LLC" || input.entityType === "Corporation") score += 5;
-  else if (input.entityType === "Private Trust") score += 10;
-  else if (
+  if (input.entityType === "LLC" || input.entityType === "Corporation") {
+    score += 5;
+    factors.push({ label: `${input.entityType} Entity Type Bonus`, value: 5, type: "addition" });
+  } else if (input.entityType === "Private Trust") {
+    score += 10;
+    factors.push({ label: "Private Trust Bonus", value: 10, type: "addition" });
+  } else if (
     !input.entityType ||
     input.entityType === "Sole Prop" ||
     input.entityType === "Sole Proprietor" ||
     input.entityType === "No Entity"
   ) {
     score -= 10;
+    factors.push({
+      label: `${input.entityType || "No Entity"} Structure Penalty`,
+      value: 10,
+      type: "deduction",
+    });
   }
 
-  return Math.max(0, Math.min(100, score));
+  return {
+    score: Math.max(0, Math.min(100, score)),
+    factors,
+  };
+}
+
+/**
+ * Calculates the fundability score based on baseline criteria.
+ * Starts at 100 and applies deductions/bonuses.
+ */
+export function calculateFundabilityScoreSync(input: ScoringInput): number {
+  return getFundabilityScoreBreakdown(input).score;
 }
 
 export const calculateFundabilityScore = calculateFundabilityScoreSync;
@@ -484,11 +571,9 @@ export function scoreBusinessPathSync(data: BusinessFormData): VerdicResult {
 
   score = Math.max(0, Math.min(100, score));
 
-  let tier: "A" | "B" | "C";
-  let route: "ready" | "prep" | "repair";
-  if (score >= 80) { tier = "A"; route = "ready"; }
-  else if (score >= 65) { tier = "B"; route = "prep"; }
-  else { tier = "C"; route = "repair"; }
+  const tier = resolveTierFromScore(score, "business");
+  const route: "ready" | "prep" | "repair" =
+    tier === "A" ? "ready" : tier === "B" ? "prep" : "repair";
 
   const complianceItems: VerdicResult["complianceItems"] = [
     { id: "ein", label: "Tax ID (EIN)", status: data.hasEIN === "yes" ? "pass" : "fail", description: "Business EIN registration" },
@@ -573,11 +658,9 @@ export function scorePreBusinessPathSync(data: PreBusinessFormData): VerdicResul
 
   score = Math.max(0, Math.min(100, score));
 
-  let tier: "A" | "B" | "C";
-  let route: "ready" | "prep" | "repair" | "prelaunch";
-  if (score >= 80) { tier = "A"; route = "ready"; }
-  else if (score >= 55) { tier = "B"; route = "prep"; }
-  else { tier = "C"; route = "prelaunch"; }
+  const tier = resolveTierFromScore(score, "pre-business");
+  const route: "ready" | "prep" | "prelaunch" =
+    tier === "A" ? "ready" : tier === "B" ? "prep" : "prelaunch";
 
   return { score, tier, route, hasMetro2Errors, path: "pre-business", complianceItems: [] };
 }

@@ -38,6 +38,7 @@ export default async function AdminScoringPage() {
 			ownerName: true,
 			email: true,
 			fundabilityScore: true,
+			path: true,
 			entityType: true,
 			metro2ErrorCount: true,
 			recentInquiries: true,
