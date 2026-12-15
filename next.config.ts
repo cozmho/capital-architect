@@ -17,16 +17,6 @@ const nextConfig: NextConfig = {
         destination: "/assess",
         permanent: true,
       },
-      {
-        source: "/dashboard",
-        destination: "/assess",
-        permanent: true,
-      },
-      {
-        source: "/dashboard/:path*",
-        destination: "/assess",
-        permanent: true,
-      },
     ];
   },
   async headers() {

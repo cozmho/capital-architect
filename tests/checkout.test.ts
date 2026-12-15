@@ -561,6 +561,8 @@ describe("CheckoutButton fallback and SSR contract", () => {
     );
 
     expect(isSafeRedirectUrl("https://buy.stripe.com/test", false)).toBe(true);
+    expect(isSafeRedirectUrl("/assess/results/prelaunch", false)).toBe(true);
+    expect(isSafeRedirectUrl("//evil.example.com/phish", true)).toBe(false);
     expect(isSafeRedirectUrl("mailto:support@capitalarchitect.tech", true)).toBe(
       true
     );

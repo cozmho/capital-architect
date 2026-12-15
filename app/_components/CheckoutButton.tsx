@@ -17,7 +17,11 @@ export function isSafeRedirectUrl(
   allowMailto: boolean
 ): url is string {
   if (!url) return false;
-  if (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("/")) {
+  if (
+    url.startsWith("https://") ||
+    url.startsWith("http://") ||
+    (url.startsWith("/") && !url.startsWith("//"))
+  ) {
     return true;
   }
   return allowMailto && url.startsWith("mailto:");

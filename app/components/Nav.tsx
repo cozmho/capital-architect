@@ -64,6 +64,14 @@ export default function Nav({ clerkEnabled = true }: NavProps) {
               </Show>
               <Show when="signed-in">
                 <li>
+                  <Link
+                    href="/dashboard/client"
+                    className={pathname?.startsWith("/dashboard") ? "active" : undefined}
+                  >
+                    Dashboard
+                  </Link>
+                </li>
+                <li>
                   <UserButton />
                 </li>
               </Show>
@@ -151,17 +159,28 @@ export default function Nav({ clerkEnabled = true }: NavProps) {
               {header.actions.primaryCta.label}
             </Link>
             {clerkEnabled && (
-              <Show when="signed-out">
-                <SignInButton mode="redirect">
-                  <button
-                    type="button"
+              <>
+                <Show when="signed-out">
+                  <SignInButton mode="redirect">
+                    <button
+                      type="button"
+                      className="btn-ghost mobile-menu-cta"
+                      onClick={closeMenu}
+                    >
+                      Sign In
+                    </button>
+                  </SignInButton>
+                </Show>
+                <Show when="signed-in">
+                  <Link
+                    href="/dashboard/client"
                     className="btn-ghost mobile-menu-cta"
                     onClick={closeMenu}
                   >
-                    Sign In
-                  </button>
-                </SignInButton>
-              </Show>
+                    Dashboard
+                  </Link>
+                </Show>
+              </>
             )}
           </div>
         </div>

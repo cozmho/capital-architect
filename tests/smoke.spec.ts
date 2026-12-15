@@ -219,12 +219,23 @@ test.describe("Capital Architect smoke tests", () => {
     ).toBeVisible();
 
     let capturedBody: Record<string, unknown> | null = null;
-    let capturedIdempotencyKey: string | undefined;
+    const capturedKeys: string[] = [];
 
     await page.route("**/api/checkout", async (route) => {
       const req = route.request();
       capturedBody = req.postDataJSON() as Record<string, unknown>;
-      capturedIdempotencyKey = req.headers()["idempotency-key"];
+      const key = req.headers()["idempotency-key"];
+      if (key) capturedKeys.push(key);
+
+      if (capturedKeys.length === 1) {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "Temporary gateway error" }),
+        });
+        return;
+      }
+
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -240,12 +251,19 @@ test.describe("Capital Architect smoke tests", () => {
     });
     await expect(checkoutBtn).toBeVisible();
     await checkoutBtn.click();
+    await expect(page.locator('p[role="alert"]')).toContainText(
+      "Temporary gateway error"
+    );
+
+    await checkoutBtn.click();
 
     await expect(page).toHaveURL(
       /\/assess\/results\/prelaunch\?payment=success&session_id=cs_smoke_prelaunch/
     );
     await expect(page.getByText("Payment Confirmed")).toBeVisible();
-    expect(capturedIdempotencyKey).toBeTruthy();
+    expect(capturedKeys).toHaveLength(2);
+    expect(capturedKeys[0]).toBeTruthy();
+    expect(capturedKeys[1]).toBe(capturedKeys[0]);
     expect(capturedBody).toMatchObject({
       email,
       tier: "C",
@@ -312,9 +330,17 @@ test.describe("Capital Architect smoke tests", () => {
     }
   });
 
-  test("Auth pages load and legacy dashboard/membership routes redirect to /assess", async ({
+  test("Auth pages load, signed-out nav hides Dashboard, and Clerk middleware protects dashboard", async ({
     page,
   }) => {
+    await page.goto("/");
+    await expect(page.locator('a[href^="/dashboard"]')).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(page.locator("#mobile-nav-drawer")).toBeVisible();
+    await expect(page.locator('a[href^="/dashboard"]')).toHaveCount(0);
+
     await page.goto("/sign-in");
     await expect(page).toHaveURL(/\/sign-in/);
 
@@ -324,11 +350,19 @@ test.describe("Capital Architect smoke tests", () => {
     await page.goto("/membership");
     await expect(page).toHaveURL(/\/assess/);
 
-    await page.goto("/dashboard/admin/scoring");
-    await expect(page).toHaveURL(/\/assess/);
+    const hasClerkKeys = Boolean(
+      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY &&
+        process.env.CLERK_SECRET_KEY &&
+        !/x{8,}/i.test(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
+        !/x{8,}/i.test(process.env.CLERK_SECRET_KEY)
+    );
+    if (hasClerkKeys) {
+      await page.goto("/dashboard/admin/scoring");
+      await expect(page).toHaveURL(/\/sign-in/);
+    }
   });
 
-  test("Signed-in Clerk identity respects /dashboard/admin redirect", async ({
+  test("Signed-in Clerk identity sees Dashboard in desktop/mobile nav and respects middleware.ts role access", async ({
     page,
   }) => {
     test.skip(
@@ -336,10 +370,224 @@ test.describe("Capital Architect smoke tests", () => {
       "CLERK_TESTING_TOKEN and TEST_USER_EMAIL are required for Clerk test sign-in"
     );
 
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await clerk.signIn({ page, emailAddress: process.env.TEST_USER_EMAIL! });
 
+    await expect(
+      page.locator("nav .nav-links").getByRole("link", { name: "Dashboard" })
+    ).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(
+      page.locator("#mobile-nav-drawer").getByRole("link", { name: "Dashboard" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Close navigation menu" }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     await page.goto("/dashboard/admin/scoring");
-    await expect(page).toHaveURL(/\/assess/);
+
+    if (process.env.TEST_USER_IS_ADMIN === "true") {
+      await expect(page).toHaveURL(/\/dashboard\/admin\/scoring$/);
+      await expect(
+        page.getByRole("heading", { name: "God-Mode Dashboard" })
+      ).toBeVisible();
+    } else {
+      await expect(page).toHaveURL((url) =>
+        ["/", "/dashboard/closer", "/dashboard/setter"].includes(url.pathname)
+      );
+    }
+  });
+
+  test("Public routes have no horizontal overflow at 390px and 1440px", async ({
+    page,
+  }) => {
+    const routes = [
+      "/",
+      "/assess",
+      "/verdic",
+      "/pricing",
+      "/education",
+      "/partners",
+      "/about",
+      "/faq",
+      "/blog",
+      "/solutions/business-credit",
+      "/solutions/funding",
+      "/solutions/diy-audit",
+      "/solutions/expedite",
+      "/policies/privacy",
+      "/policies/terms",
+      "/policies/cookies",
+      "/assess/results/ready",
+      "/assess/results/prep",
+      "/assess/results/repair",
+      "/assess/results/prelaunch",
+    ];
+
+    async function assertNoOverflow(route: string, width: number) {
+      await page.evaluate(() => document.fonts?.ready);
+      const result = await page.evaluate(() => {
+        window.scrollTo(100, 0);
+        const scrollX = window.scrollX;
+        const innerWidth = window.innerWidth;
+        const docScrollWidth = document.documentElement.scrollWidth;
+        const bodyScrollWidth = document.body.scrollWidth;
+
+        const offenders: Array<{ tag: string; cls: string; right: number; left: number }> = [];
+        const elements = document.querySelectorAll("body *");
+        for (const el of elements) {
+          const style = window.getComputedStyle(el);
+          if (
+            style.display === "none" ||
+            style.visibility === "hidden" ||
+            parseFloat(style.opacity) === 0
+          ) {
+            continue;
+          }
+          const rect = el.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) continue;
+
+          let hiddenOrClippedByAncestor = false;
+          let parent: Element | null = el.parentElement;
+          while (
+            parent &&
+            parent !== document.body &&
+            parent !== document.documentElement
+          ) {
+            const pStyle = window.getComputedStyle(parent);
+            if (
+              pStyle.display === "none" ||
+              pStyle.visibility === "hidden" ||
+              parseFloat(pStyle.opacity) === 0 ||
+              pStyle.overflowX === "hidden" ||
+              pStyle.overflowX === "clip" ||
+              pStyle.overflowX === "auto" ||
+              pStyle.overflowX === "scroll"
+            ) {
+              hiddenOrClippedByAncestor = true;
+              break;
+            }
+            parent = parent.parentElement;
+          }
+          if (hiddenOrClippedByAncestor) continue;
+
+          if (rect.right > innerWidth + 1 || rect.left < -1) {
+            offenders.push({
+              tag: el.tagName.toLowerCase(),
+              cls: typeof el.className === "string" ? el.className : "",
+              right: Math.round(rect.right),
+              left: Math.round(rect.left),
+            });
+          }
+        }
+
+        return { scrollX, innerWidth, docScrollWidth, bodyScrollWidth, offenders: offenders.slice(0, 5) };
+      });
+
+      expect(
+        result.scrollX,
+        `${route} @ ${width}px scrolled horizontally (scrollX=${result.scrollX})`
+      ).toBe(0);
+      expect(
+        result.docScrollWidth,
+        `${route} @ ${width}px docScrollWidth=${result.docScrollWidth} > innerWidth=${result.innerWidth}`
+      ).toBeLessThanOrEqual(result.innerWidth);
+      expect(
+        result.bodyScrollWidth,
+        `${route} @ ${width}px bodyScrollWidth=${result.bodyScrollWidth} > innerWidth=${result.innerWidth}`
+      ).toBeLessThanOrEqual(result.innerWidth);
+      expect(
+        result.offenders,
+        `${route} @ ${width}px had overflowing elements: ${JSON.stringify(result.offenders)}`
+      ).toEqual([]);
+    }
+
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const route of routes) {
+        await page.goto(route, { waitUntil: "domcontentloaded" });
+        await expect(page.locator("nav")).toBeVisible();
+        await assertNoOverflow(route, width);
+      }
+    }
+
+    // Also verify mobile nav drawer open state does not overflow at 390px
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(page.locator("#mobile-nav-drawer")).toBeVisible();
+    await assertNoOverflow("/ (mobile menu open)", 390);
+  });
+
+  test("Internal navigation links and Next.js prefetches do not return 404", async ({
+    page,
+    baseURL,
+  }) => {
+    const notFoundUrls: Array<{ url: string; status: number }> = [];
+    const expectedOrigin = new URL(
+      baseURL || process.env.BASE_URL || "http://localhost:3000"
+    ).origin;
+
+    page.on("response", (response) => {
+      try {
+        const resUrl = new URL(response.url());
+        if (resUrl.origin === expectedOrigin && response.status() === 404) {
+          notFoundUrls.push({ url: response.url(), status: response.status() });
+        }
+      } catch {
+        // ignore non-HTTP URLs
+      }
+    });
+
+    // Desktop home + scroll to footer to trigger Next.js <Link> prefetches
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "load" });
+    await page.locator("footer").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
+    // Mobile drawer open to trigger mobile <Link> prefetches
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(page.locator("#mobile-nav-drawer")).toBeVisible();
+    await page.waitForTimeout(300);
+
+    const internalPaths = await page.evaluate(() => {
+      const paths = new Set<string>();
+      for (const anchor of document.querySelectorAll("a[href]")) {
+        const href = anchor.getAttribute("href");
+        if (!href || !href.startsWith("/") || href.startsWith("//")) continue;
+        paths.add(href.split("#")[0] || "/");
+      }
+      return Array.from(paths);
+    });
+
+    expect(internalPaths.length).toBeGreaterThan(0);
+
+    for (const path of internalPaths) {
+      const res = await page.request.get(path);
+      expect(res.status(), `Internal link ${path} returned ${res.status()}`).not.toBe(404);
+      expect(res.status(), `Internal link ${path} returned ${res.status()}`).toBeLessThan(400);
+    }
+
+    // Real client-side <Link> navigation checks (desktop nav, footer policy, mobile drawer)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "load" });
+    await page.locator("nav .nav-links").getByRole("link", { name: "Verdic" }).click();
+    await expect(page).toHaveURL(/\/verdic$/);
+
+    await page.locator("footer").getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/policies\/privacy$/);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.locator("#mobile-nav-drawer").getByRole("link", { name: "Blog" }).click();
+    await expect(page).toHaveURL(/\/blog$/);
+
+    expect(
+      notFoundUrls,
+      `404 responses detected during navigation/prefetch: ${JSON.stringify(notFoundUrls)}`
+    ).toEqual([]);
   });
 });
