@@ -51,7 +51,8 @@ export async function GET(req: Request) {
           lead.email,
           lead.ownerName || lead.businessName || "there",
           lead.tier,
-          daysSince
+          daysSince,
+          lead.path
         );
 
         if (result.success) {

@@ -2,11 +2,22 @@
 
 import { resend } from "@/lib/resend";
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function sendBlueprintEmail(email: string, name: string) {
   if (!process.env.RESEND_API_KEY) {
     console.warn("RESEND_API_KEY not found, skipping email delivery");
     return { success: false, error: "Email service not configured" };
   }
+
+  const safeName = escapeHtml(name);
 
   try {
     const { data, error } = await resend.emails.send({
@@ -16,7 +27,7 @@ export async function sendBlueprintEmail(email: string, name: string) {
       html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; background: #060A14; color: #F0EDE6; padding: 40px; border-radius: 12px;">
           <h1 style="color: #C8A84B; font-family: serif; border-bottom: 1px solid rgba(200,168,75,0.2); padding-bottom: 20px;">Capital Architect</h1>
-          <p style="font-size: 18px; margin-top: 30px;">Hello ${name},</p>
+          <p style="font-size: 18px; margin-top: 30px;">Hello ${safeName},</p>
           <p style="font-size: 16px; line-height: 1.6; color: #8E9AAD;">Thank you for requesting the <strong>Free Fundability Blueprint</strong>. This guide is your first step toward institutional-grade capital.</p>
           
           <div style="background: rgba(200,168,75,0.08); border: 1px solid rgba(200,168,75,0.25); padding: 25px; border-radius: 8px; margin: 30px 0;">

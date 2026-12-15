@@ -90,7 +90,8 @@ export async function sendFollowUpEmail(
   email: string,
   name: string,
   tier: string,
-  daysSince: number
+  daysSince: number,
+  path?: string | null
 ) {
   if (!process.env.RESEND_API_KEY) return { success: false, error: "Email not configured" };
 
@@ -99,7 +100,7 @@ export async function sendFollowUpEmail(
       from: FROM,
       to: [email],
       subject: "Your Fundability Results Are Waiting",
-      html: buildFollowUpEmail(name, tier, daysSince),
+      html: buildFollowUpEmail(name, tier, daysSince, path),
     });
 
     if (error) return { success: false, error: error.message };
