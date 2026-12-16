@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { TrendingUp } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
 import CheckoutButton, { useStoredVerdicResult } from "@/app/_components/CheckoutButton";
@@ -78,6 +79,26 @@ export default function PrepPage() {
           <p className="text-sm text-zinc-500">
             14-day program • Entity + Credit + Documentation • Tier A target
           </p>
+        </div>
+
+        <div className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 text-center">
+          <p className="text-xs font-semibold text-[#C8A84B] uppercase tracking-wider">
+            Diagnostic-Only Track
+          </p>
+          <h3 className="mt-1 text-lg font-semibold text-white">
+            Business Funding Readiness Audit — $497 Flat Fee
+          </h3>
+          <p className="mt-2 text-sm text-zinc-400">
+            Prefer a direct diagnostic without the full 14-day intensive? Get our comprehensive fundability analysis, lender-sequencing roadmap, and 90-day action plan.
+          </p>
+          <div className="mt-4">
+            <Link
+              href="/audit"
+              className="inline-flex items-center gap-2 rounded-lg border border-[#C8A84B] px-6 py-2.5 text-sm font-semibold text-[#C8A84B] transition hover:bg-[#C8A84B] hover:text-[#060A14]"
+            >
+              Get the $497 Audit Instead →
+            </Link>
+          </div>
         </div>
 
         <div className="mt-16 space-y-6 text-left">

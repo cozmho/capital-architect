@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import DownloadReportButton from "@/app/_components/DownloadReportButton";
 import { useStoredVerdicResult } from "@/app/_components/CheckoutButton";
@@ -72,6 +73,26 @@ export default function ReadyPage() {
           <p className="text-sm text-zinc-500">
             15-minute call • No pitch • Pure execution planning
           </p>
+        </div>
+
+        <div className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 text-center">
+          <p className="text-xs font-semibold text-[#C8A84B] uppercase tracking-wider">
+            Lender-Ready Documentation
+          </p>
+          <h3 className="mt-1 text-lg font-semibold text-white">
+            Need a Formal Fundability Audit Package?
+          </h3>
+          <p className="mt-2 text-sm text-zinc-400">
+            Order your comprehensive $497 Business Funding Readiness Audit with lender sequencing and 90-day execution milestones before your call.
+          </p>
+          <div className="mt-4">
+            <Link
+              href="/audit"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#C8A84B] hover:text-[#E2C97E] underline underline-offset-4"
+            >
+              Order Business Funding Readiness Audit ($497) →
+            </Link>
+          </div>
         </div>
 
         <div className="mt-16 grid gap-6 md:grid-cols-3">
